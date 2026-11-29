@@ -252,52 +252,9 @@ OneSignalDeferred.push(async function(OneSignal) {
             <p style="color: #8696a0; font-size: 0.85rem; margin-top: 8px;">Connecting to Secure Cloud...</p>
         </div>
 
-        <div id="auth-login-box" style="display: none; flex-direction: column; align-items: center; width: 100%; max-width: 340px; background: #202c33; padding: 32px; border-radius: 2rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); z-index: 50;">
-            <div class="w-16 h-16 bg-[#111b21] rounded-full mb-4 flex items-center justify-center shadow-inner">
-                <i class="fa-solid fa-shield-halved text-2xl text-[#00a884]"></i>
-            </div>
-            
-            <h2 class="text-xl font-bold text-white mb-1 text-center">Welcome</h2>
-            <p class="text-[10px] text-[#8696a0] font-bold uppercase tracking-widest mb-8 text-center">HELLO FRIENDS</p>
-
-            <div class="w-full space-y-3 flex flex-col w-full">
-                <div class="relative w-full">
-                    <i class="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-[#8696a0] text-sm"></i>
-                    <input type="email" id="auth-email" placeholder="Email Address" 
-                        class="w-full bg-[#111b21] border border-transparent rounded-xl pl-11 pr-4 py-3.5 text-sm outline-none focus:border-[#00a884] transition-colors text-white font-medium box-border block">
-                </div>
-                
-                <div class="relative w-full mt-3">
-                    <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#8696a0] text-sm"></i>
-                    <input type="password" id="auth-password" placeholder="Password" 
-                        class="w-full bg-[#111b21] border border-transparent rounded-xl pl-11 pr-4 py-3.5 text-sm outline-none focus:border-[#00a884] transition-colors text-white font-medium box-border block">
-                </div>
-                
-                <button onclick="window.loginWithEmail()" 
-                    class="w-full bg-[#00a884] active:scale-95 text-[#111b21] font-bold py-3.5 rounded-xl transition-all mt-5 shadow-[0_0_15px_rgba(0,168,132,0.3)] border-none cursor-pointer">
-                    Sign In
-                </button>
-                
-                <button onclick="window.registerWithEmail()" 
-                    class="w-full bg-transparent text-[#8696a0] font-bold py-2 mt-2 text-xs active:text-white transition-colors border-none cursor-pointer">
-                    Create New Account
-                </button>
-            </div>
-
-            <div class="w-full flex items-center gap-3 my-6">
-                <div class="h-px bg-[#2a3942] flex-1"></div>
-                <span class="text-[10px] text-[#8696a0] uppercase tracking-widest">Social Login</span>
-                <div class="h-px bg-[#2a3942] flex-1"></div>
-            </div>
-
-            <button onclick="window.signInWithGoogle()" 
-                class="w-full bg-white text-gray-800 font-bold py-3.5 rounded-xl active:scale-95 transition-transform flex items-center justify-center gap-3 text-sm shadow-md border-none cursor-pointer">
-                <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5 h-5"> Google Account
-            </button>
-        </div>
+                <div id="auth-login-box" style="display: none;"></div>
     </div>
  <script>
-      
         window.requestPushPermissions = function() {
             if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
                 Notification.requestPermission();
@@ -310,122 +267,13 @@ OneSignalDeferred.push(async function(OneSignal) {
                     new Notification(title, { body: body, icon: icon || 'https://ui-avatars.com/api/?name=HF&background=00a884&color=fff' });
                 }
             }
-        }
-
-window.loginWithEmail = function() {
-            const email = document.getElementById('auth-email').value.trim();
-            const password = document.getElementById('auth-password').value.trim();
-            if (!email || !password) return alert("Введите почту и пароль!");
-            const spinner = document.getElementById('auth-spinner');
-            const loginBox = document.getElementById('auth-login-box');
-            spinner.style.display = 'flex'; loginBox.style.display = 'none';
-            firebase.auth().signInWithEmailAndPassword(email, password).catch((err) => {
-                alert("Ошибка: " + err.message); spinner.style.display = 'none'; loginBox.style.display = 'flex';
-            });
-        };
-
-                window.checkRegistrationAccess = async function() {
-            try {
-                const allowSnap = await firebase.database().ref('config/allowRegister').once('value');
-                const allow = allowSnap.val();
-                if (allow !== false && allow !== 'false' && allow !== 0) {
-                    return true;
-                }
-
-                const codeSnap = await firebase.database().ref('config/inviteCode').once('value');
-                const rawCode = codeSnap.val();
-                const validCodes = rawCode != null
-                    ? String(rawCode).split(',').map(c => c.trim()).filter(Boolean)
-                    : [];
-
-                if (!validCodes.length) {
-                    alert("Регистрация временно закрыта.");
-                    return false;
-                }
-
-                const entered = prompt("Регистрация по приглашению.\nВведите код доступа:");
-                if (entered === null) return false;
-
-                if (validCodes.includes(String(entered).trim())) {
-                    return true;
-                }
-
-                alert("Неверный код доступа.");
-                return false;
-            } catch (e) {
-                console.warn("Access check error:", e);
-                alert("Ошибка проверки доступа.");
-                return false;
-            }
-        };
-
-        window.registerWithEmail = async function() {
-            const email = document.getElementById('auth-email').value.trim();
-            const password = document.getElementById('auth-password').value.trim();
-            if (!email || password.length < 6) return alert("Почта и пароль (минимум 6 символов)!");
-
-            const allowed = await window.checkRegistrationAccess();
-            if (!allowed) return;
-
-            const spinner = document.getElementById('auth-spinner');
-            const loginBox = document.getElementById('auth-login-box');
-            spinner.style.display = 'flex'; loginBox.style.display = 'none';
-            firebase.auth().createUserWithEmailAndPassword(email, password).catch((err) => {
-                alert("Ошибка: " + err.message); spinner.style.display = 'none'; loginBox.style.display = 'flex';
-            });
-        };
-
-        window.signInWithGoogle = function() {
-            const provider = new firebase.auth.GoogleAuthProvider();
-            provider.setCustomParameters({ prompt: 'select_account' });
-            const spinner = document.getElementById('auth-spinner');
-            const loginBox = document.getElementById('auth-login-box');
-            spinner.style.display = 'flex'; loginBox.style.display = 'none';
-
-            let resolveGate;
-            window._hfAuthGatePromise = new Promise(r => { resolveGate = r; });
-
-            firebase.auth().signInWithPopup(provider).then(async (res) => {
-                if (res && res.additionalUserInfo && res.additionalUserInfo.isNewUser) {
-                    const allowed = await window.checkRegistrationAccess();
-                    if (!allowed) {
-                        const uid = res.user ? res.user.uid : null;
-                        if (uid) {
-                            try { await firebase.database().ref('users/' + uid).remove(); } catch (e) {}
-                        }
-                        if (res.user) {
-                            try { await res.user.delete(); } catch (e) {}
-                        }
-                        localStorage.removeItem('hf_active_user');
-                        await firebase.auth().signOut();
-                        spinner.style.display = 'none';
-                        loginBox.style.display = 'flex';
-                        resolveGate(false);
-                        window._hfAuthGatePromise = null;
-                        return;
-                    }
-                }
-                resolveGate(true);
-                window._hfAuthGatePromise = null;
-            }).catch((error) => {
-                resolveGate(false);
-                window._hfAuthGatePromise = null;
-                if (error.code === 'auth/popup-blocked') {
-                    alert("Браузер заблокировал окно входа. Пожалуйста, разрешите всплывающие окна.");
-                } else {
-                    alert("Auth Error: " + error.message);
-                }
-                spinner.style.display = 'none'; loginBox.style.display = 'flex';
-            });
         };
 
 window.addEventListener('load', () => {
     const savedUid = localStorage.getItem('hf_active_user');
     const lockScreen = document.getElementById('security-lock');
-    const spinner = document.getElementById('auth-spinner');
-    const loginBox = document.getElementById('auth-login-box');
 
-    if (savedUid) {
+    if (savedUid && lockScreen) {
         lockScreen.style.display = 'none'; 
     }
 
@@ -435,8 +283,10 @@ firebase.auth().onAuthStateChanged(async (user) => {
             if (!pass) return;
         }
         if (user) {
-            lockScreen.style.opacity = '0';
-            setTimeout(() => { lockScreen.style.display = 'none'; }, 400);
+            if (lockScreen) {
+                lockScreen.style.opacity = '0';
+                setTimeout(() => { lockScreen.style.display = 'none'; }, 400);
+            }
             
             let actualUid = user.uid;
             
@@ -486,16 +336,17 @@ if (window.OneSignalDeferred) {
                     window.myUsername = data.name.split(' ')[0];
                     db.ref('users/' + actualUid).update({ status: 'online', id: actualUid });
                     
-                    // Заставляем интерфейс мгновенно перевестись под загруженный номер телефона!
                     if (window.applyTranslations) window.applyTranslations();
                 }
             });
 
         } else {
             if (!savedUid) {
-                document.getElementById('auth-spinner').style.display = 'none';
-                document.getElementById('auth-login-box').style.display = 'flex';
-                document.getElementById('security-lock').style.display = 'flex';
+                const sp = document.getElementById('auth-spinner');
+                const lb = document.getElementById('auth-login-box');
+                if (sp) sp.style.display = 'none';
+                if (lb) lb.style.display = 'flex';
+                if (lockScreen) lockScreen.style.display = 'flex';
             }
         }
     });
@@ -560,6 +411,8 @@ if (window.OneSignalDeferred) {
                 <i class="fa-solid fa-magnifying-glass" onclick="window.openSearchModal()" title="Global Search"></i>
                 <i class="fa-solid fa-ellipsis-vertical" onclick="window.toggleHeaderMenu(event)"></i>
             </div>
+
+            
             
                         <div id="header-dropdown" class="header-dropdown" onclick="event.stopPropagation();">
                 <div class="flex justify-between items-center px-1 pb-2 mb-2 border-b border-[#202c33]">
