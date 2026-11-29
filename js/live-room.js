@@ -1511,9 +1511,8 @@
             });
 
     
-        const LIVE_AGORA_APP_ID = '913f13a6b8104d34b03695acdc0d79b7';
+            const LIVE_AGORA_APP_ID = '913f13a6b8104d34b03695acdc0d79b7';
     const LIVE_AGORA_CHANNEL = 'hello';
-    // Если твоя ветка в Firebase называется иначе — впиши сюда её точное имя:
     const LIVE_TOKEN_DB_PATH = 'config/agoraToken';
 
     async function fetchLiveTokenFromFirebase() {
@@ -1591,7 +1590,6 @@
                 renderLiveGrid();
             });
 
-            // Для временного токена из Agora Console передаём uid = null (числовой авто-UID)
             const joinedUid = await LV.client.join(LIVE_AGORA_APP_ID, LIVE_AGORA_CHANNEL, token, null);
 
             if (!LV.isActive || LV.isLeaving) {
@@ -1609,6 +1607,88 @@
             LV.isStartingAgora = false;
         }
     }
+
+    function registerMyCameraInRoom() {
+        const myId = getMyId();
+        const ownerId = LV.currentRoomOwnerId;
+        if (!myId || !ownerId || !LV.isActive || typeof firebase === 'undefined' || !firebase.database) return;
+        const myInfo = getMyEffectiveLiveInfo(LV.activeChannel);
+        LV.myCamRef = firebase.database().ref(`live_world/rooms/${ownerId}/cameras/${myId}`);
+        LV.myCamRef.set({
+            userId: myId,
+            agoraUid: LV.myAgoraUid || myId,
+            name: (window.myUsername || 'User').split(' ')[0],
+            photo: (window.myProfileInfo && window.myProfileInfo.photo) || '',
+            flag: myInfo.flag,
+            flagCode: myInfo.flagCode,
+            langCode: myInfo.lang,
+            online: true,
+            startedAt: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+        try { LV.myCamRef.onDisconnect().remove(); } catch (e) {}
+    }
+
+    window.toggleLiveCamera = async function () {
+        if (LV.isTogglingCam || !LV.isActive) return;
+        LV.isTogglingCam = true;
+        try {
+            if (!LV.camEnabled) {
+                if (!LV.client || LV.client.connectionState !== 'CONNECTED') {
+                    await startLiveAgora();
+                }
+                const toPublish = [];
+                if (!LV.localAudioTrack) {
+                    try {
+                        LV.localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ AEC: true, ANS: true, AGC: true });
+                        toPublish.push(LV.localAudioTrack);
+                    } catch (e) {}
+                }
+                if (!LV.localVideoTrack) {
+                    LV.localVideoTrack = await AgoraRTC.createCameraVideoTrack({ facingMode: LV.facingMode });
+                    toPublish.push(LV.localVideoTrack);
+                }
+                if (toPublish.length > 0 && LV.client && LV.client.connectionState === 'CONNECTED') {
+                    await LV.client.publish(toPublish);
+                }
+                LV.camEnabled = true;
+                registerMyCameraInRoom();
+                if (LV.micActive || LV.agoraPausedForTranslation) await pauseLiveAgoraMicForTranslation();
+                updateLiveCamButtons();
+                renderLiveGrid();
+                renderLiveSidebar();
+            } else {
+                await stopLocalLiveMedia();
+                renderLiveSidebar();
+            }
+        } catch (e) {
+            console.warn('Live cam toggle:', e);
+        } finally {
+            LV.isTogglingCam = false;
+        }
+    };
+
+    window.flipLiveCamera = async function () {
+        if (!LV.camEnabled || LV.isTogglingCam) return;
+        LV.isTogglingCam = true;
+        LV.facingMode = (LV.facingMode === 'user') ? 'environment' : 'user';
+        try {
+            if (typeof AgoraRTC !== 'undefined' && LV.client && LV.client.connectionState === 'CONNECTED') {
+                const newTrack = await AgoraRTC.createCameraVideoTrack({ facingMode: LV.facingMode });
+                if (LV.localVideoTrack) {
+                    try { await LV.client.unpublish([LV.localVideoTrack]); } catch (e) {}
+                    try { LV.localVideoTrack.close(); } catch (e) {}
+                }
+                LV.localVideoTrack = newTrack;
+                await LV.client.publish([LV.localVideoTrack]);
+                renderLiveGrid();
+            }
+        } catch (e) {
+            console.warn('Live flip cam:', e);
+        } finally {
+            LV.isTogglingCam = false;
+        }
+    };
+
 
 
     // =======================================================
