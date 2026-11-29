@@ -1467,51 +1467,7 @@
         renderLiveGrid();
     }
 
-    async function startLiveAgora() {
-        if (LV.isStartingAgora || LV.isLeaving) return;
-        if (typeof AgoraRTC === 'undefined') {
-            setTimeout(() => { if (LV.isActive && !LV.isLeaving) startLiveAgora(); }, 1000);
-            return;
-        }
-        if (LV.client && LV.client.connectionState === 'CONNECTED') {
-            trySubscribeRoomUsers();
-            syncLiveRemoteAudioVolume();
-            return;
-        }
-
-        LV.isStartingAgora = true;
-        try {
-            if (LV.client) {
-                try { await LV.client.leave(); } catch (e) {}
-                LV.client = null;
-            }
-
-            LV.client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
-
-            LV.client.on('user-published', (user, mediaType) => {
-                const allowed = getRoomAgoraUidSet();
-                if (allowed.has(String(user.uid))) subscribeLiveRemote(user, mediaType);
-            });
-            LV.client.on('user-unpublished', (user, mediaType) => {
-                const aUid = String(user.uid);
-                if (mediaType === 'video') {
-                    delete LV.remoteVideoTracks[aUid];
-                    renderLiveGrid();
-                }
-                if (mediaType === 'audio') {
-                    if (user.audioTrack) { try { user.audioTrack.stop(); } catch (e) {} }
-                    delete LV.remoteAudioTracks[aUid];
-                }
-            });
-            LV.client.on('user-left', (user) => {
-                const aUid = String(user.uid);
-                delete LV.remoteVideoTracks[aUid];
-                delete LV.remoteAudioTracks[aUid];
-                renderLiveGrid();
-            });
-
-    
-            const LIVE_AGORA_APP_ID = '913f13a6b8104d34b03695acdc0d79b7';
+    const LIVE_AGORA_APP_ID = '913f13a6b8104d34b03695acdc0d79b7';
     const LIVE_AGORA_CHANNEL = 'hello';
     const LIVE_TOKEN_DB_PATH = 'config/agoraToken';
 
@@ -1688,6 +1644,7 @@
             LV.isTogglingCam = false;
         }
     };
+
 
 
 
