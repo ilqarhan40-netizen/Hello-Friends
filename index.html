@@ -324,10 +324,49 @@ window.loginWithEmail = function() {
             });
         };
 
-        window.registerWithEmail = function() {
+                window.checkRegistrationAccess = async function() {
+            try {
+                const allowSnap = await firebase.database().ref('config/allowRegister').once('value');
+                const allow = allowSnap.val();
+                if (allow !== false && allow !== 'false' && allow !== 0) {
+                    return true;
+                }
+
+                const codeSnap = await firebase.database().ref('config/inviteCode').once('value');
+                const rawCode = codeSnap.val();
+                const validCodes = rawCode != null
+                    ? String(rawCode).split(',').map(c => c.trim()).filter(Boolean)
+                    : [];
+
+                if (!validCodes.length) {
+                    alert("Регистрация временно закрыта.");
+                    return false;
+                }
+
+                const entered = prompt("Регистрация по приглашению.\nВведите код доступа:");
+                if (entered === null) return false;
+
+                if (validCodes.includes(String(entered).trim())) {
+                    return true;
+                }
+
+                alert("Неверный код доступа.");
+                return false;
+            } catch (e) {
+                console.warn("Access check error:", e);
+                alert("Ошибка проверки доступа.");
+                return false;
+            }
+        };
+
+        window.registerWithEmail = async function() {
             const email = document.getElementById('auth-email').value.trim();
             const password = document.getElementById('auth-password').value.trim();
             if (!email || password.length < 6) return alert("Почта и пароль (минимум 6 символов)!");
+
+            const allowed = await window.checkRegistrationAccess();
+            if (!allowed) return;
+
             const spinner = document.getElementById('auth-spinner');
             const loginBox = document.getElementById('auth-login-box');
             spinner.style.display = 'flex'; loginBox.style.display = 'none';
@@ -342,7 +381,35 @@ window.loginWithEmail = function() {
             const spinner = document.getElementById('auth-spinner');
             const loginBox = document.getElementById('auth-login-box');
             spinner.style.display = 'flex'; loginBox.style.display = 'none';
-            firebase.auth().signInWithPopup(provider).catch((error) => {
+
+            let resolveGate;
+            window._hfAuthGatePromise = new Promise(r => { resolveGate = r; });
+
+            firebase.auth().signInWithPopup(provider).then(async (res) => {
+                if (res && res.additionalUserInfo && res.additionalUserInfo.isNewUser) {
+                    const allowed = await window.checkRegistrationAccess();
+                    if (!allowed) {
+                        const uid = res.user ? res.user.uid : null;
+                        if (uid) {
+                            try { await firebase.database().ref('users/' + uid).remove(); } catch (e) {}
+                        }
+                        if (res.user) {
+                            try { await res.user.delete(); } catch (e) {}
+                        }
+                        localStorage.removeItem('hf_active_user');
+                        await firebase.auth().signOut();
+                        spinner.style.display = 'none';
+                        loginBox.style.display = 'flex';
+                        resolveGate(false);
+                        window._hfAuthGatePromise = null;
+                        return;
+                    }
+                }
+                resolveGate(true);
+                window._hfAuthGatePromise = null;
+            }).catch((error) => {
+                resolveGate(false);
+                window._hfAuthGatePromise = null;
                 if (error.code === 'auth/popup-blocked') {
                     alert("Браузер заблокировал окно входа. Пожалуйста, разрешите всплывающие окна.");
                 } else {
@@ -351,6 +418,7 @@ window.loginWithEmail = function() {
                 spinner.style.display = 'none'; loginBox.style.display = 'flex';
             });
         };
+
 window.addEventListener('load', () => {
     const savedUid = localStorage.getItem('hf_active_user');
     const lockScreen = document.getElementById('security-lock');
@@ -361,7 +429,11 @@ window.addEventListener('load', () => {
         lockScreen.style.display = 'none'; 
     }
 
-firebase.auth().onAuthStateChanged((user) => {
+firebase.auth().onAuthStateChanged(async (user) => {
+        if (user && window._hfAuthGatePromise) {
+            const pass = await window._hfAuthGatePromise;
+            if (!pass) return;
+        }
         if (user) {
             lockScreen.style.opacity = '0';
             setTimeout(() => { lockScreen.style.display = 'none'; }, 400);
@@ -380,7 +452,8 @@ if (window.OneSignalDeferred) {
     window.OneSignalDeferred.push(function(OneSignal) {
         OneSignal.login(actualUid);
     });
-}
+     }
+     
             const userStatusRef = db.ref('users/' + actualUid + '/status');
             db.ref('.info/connected').on('value', snap => {
                 if (snap.val() === false) return;
