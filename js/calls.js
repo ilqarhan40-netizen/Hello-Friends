@@ -277,7 +277,6 @@ window.injectIncomingAIButtonStyles = function() {
 window.showIncomingAIBtn = function(callerObj) {
     window.injectIncomingAIButtonStyles();
 
-    // На экране исходящего звонка кнопку ИИ не показываем
     if (window._isOutgoingCallModal) {
         window.hideIncomingAIBtn();
         return;
@@ -286,7 +285,6 @@ window.showIncomingAIBtn = function(callerObj) {
     const myLang = window.resolveCallProfileLang(window.myProfileInfo);
     const callerLang = window.resolveCallProfileLang(callerObj);
 
-    // Показываем кнопку ТОЛЬКО при разных флагах/языках профилей
     if (!myLang || !callerLang || myLang === callerLang) {
         window.hideIncomingAIBtn();
         return;
@@ -344,7 +342,6 @@ window.showOutgoingCallModal = function(target, callType) {
     if (nameEl) nameEl.innerText = (target && target.name) ? target.name : 'User';
     if (subtitleEl) subtitleEl.innerText = callingTxt;
 
-    // У звонящего показываем только красную кнопку отбоя
     if (acceptBtn) acceptBtn.style.display = 'none';
 
     modal.classList.add('active');
@@ -565,7 +562,6 @@ window.pauseAgoraMicForTranslation = async function() {
         return;
     }
 
-    // Если Agora ещё подключается — запоминаем, чтобы сразу поставить на паузу после старта
     if (!window.agoraClient && !window.localAudioTrack) {
         window._pendingPauseForTranslation = true;
         window.updateMicToggleUI(true);
@@ -750,7 +746,6 @@ window.startWebRTC = async function(isCaller, targetId, isVideo = false) {
             await window.agoraClient.publish(tracksToPublish);
         }
 
-        // Если звонок принят через кнопку "Ответить с ИИ-переводчиком" — сразу запускаем ИИ-голос на обоих устройствах
         if (window._pendingStartAIForCall) {
             window._pendingStartAIForCall = false;
             await window.pauseAgoraMicForTranslation();
@@ -912,7 +907,6 @@ window.startInAppCall = function(callType = 'voice') {
         );
     }
 
-    // Остаёмся на внешней вкладке и показываем экран исходящего вызова с аватаром собеседника и кнопкой отбоя
     window.showOutgoingCallModal(target, normalizedType);
 
     window.stopAllRings();
@@ -1002,7 +996,6 @@ window.showIncomingCall = function(callerId, callerName, callerPhoto, signalKey,
 
     if (modal) modal.classList.add('active');
 
-    // Для входящего аудиозвонка с другим флагом показываем кнопку ИИ строго под Отбой / Ответить
     if (!isVideo) {
         window.showIncomingAIBtn(window.currentCallerFallback);
     } else {
@@ -1078,7 +1071,6 @@ window.acceptCall = function(withAI = false) {
 };
 
 window.declineCall = function() {
-    // Если красную кнопку нажал сам звонящий — отменяем исходящий вызов и остаёмся на внешней вкладке
     if (window._isOutgoingCallModal) {
         window.cancelOutgoingCall();
         return;
@@ -1197,7 +1189,6 @@ window.initSignalListener = function() {
             firebase.database().ref(mySignalPath + '/' + snap.key).remove();
             if (age > 60000) return;
 
-            // Закрываем экран исходящего вызова и зеркально заходим в комнату одновременно с собеседником
             window.hideCallModal();
             window.callWasAnswered = true;
             window._pendingStartAIForCall = Boolean(sig.useAI);
