@@ -1,6 +1,7 @@
 // ============================================================
 // ЭТАП 1: АРХИТЕКТУРА НАВИГАЦИИ И ИЗОЛЯЦИЯ НОВЫХ ЭКРАНОВ
 // Файл: js/nav-architecture.js
+// Совместим с js/live-room.js (вкладка 8 — Live) и Сообществами (вкладка 7)
 // Не изменяет рабочие модули calls.js / video-room.js / conference.js / chat.js
 // ============================================================
 
@@ -156,19 +157,20 @@
         });
     }
 
-    // Вспомогательная проверка для будущих комнат-клубов (Этап 2)
+    // Вспомогательная проверка для комнат-клубов (Этап 2)
     window.isPublicClubRoom = function (roomId) {
         return typeof roomId === 'string' && roomId.startsWith('club_');
     };
 
-    // 2. Создание двух пустых контейнеров новых экранов (индексы 6 и 7)
+    // 2. Создание контейнеров экранов (индексы 6 и 7)
     function ensureNewPages() {
         const msgEl = document.getElementById('message');
         if (!msgEl || !msgEl.parentNode) return;
 
         const parent = msgEl.parentNode;
         const baseClasses = Array.from(msgEl.classList).filter(c => c !== 'active' && c !== 'hidden');
-        const classStr = baseClasses.length ? baseClasses.join(' ') : 'page';
+        if (!baseClasses.includes('page-content')) baseClasses.push('page-content');
+        const classStr = baseClasses.join(' ');
 
         if (!document.getElementById('video-rooms-page')) {
             const vrPage = document.createElement('section');
@@ -220,7 +222,6 @@
         const w = getWelcomeScreen();
         if (!w) return;
         w.classList.remove('active');
-        w.classList.add('hidden');
         w.style.display = 'none';
     }
 
@@ -231,6 +232,14 @@
         w.classList.add('active');
         w.style.display = 'flex';
         return true;
+    }
+
+    function leaveLiveRoomSafely() {
+        const livePage = document.getElementById('live-room-page');
+        if (livePage) livePage.classList.remove('active');
+        if (window.HF_LIVE_ROOM && window.HF_LIVE_ROOM.isActive && !window.HF_LIVE_ROOM.isLeaving && typeof window.leaveLiveRoom === 'function') {
+            try { window.leaveLiveRoom(true); } catch (e) {}
+        }
     }
 
     function hideAllTabScreens() {
@@ -244,7 +253,10 @@
                 }
             });
         }
-        ['message', 'voice-translator', 'conference', 'profession', 'social', 'archive', 'video-rooms-page', 'communities-page'].forEach(id => {
+        [
+            'message', 'voice-translator', 'conference', 'profession',
+            'social', 'archive', 'video-rooms-page', 'communities-page', 'live-room-page'
+        ].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.classList.remove('active');
         });
@@ -279,13 +291,14 @@
         const w = getWelcomeScreen();
         if (!w) return;
         stopChatMicsSafely();
+        leaveLiveRoomSafely();
         hideAllTabScreens();
         highlightBottomNav(-1);
         showWelcomeScreen();
         window.currentIndex = -1;
     };
 
-    // 4. Перехват window.switchTab (индексы 0..5 остаются родными, добавляются 6 и 7)
+    // 4. Перехват window.switchTab (0..5 родные, 6/7 изолированные, 8 — Live)
     function hookSwitchTab() {
         if (typeof window.switchTab !== 'function' || window._hfNavSwitchHooked) return;
         const origSwitchTab = window.switchTab;
@@ -293,9 +306,25 @@
         const wrappedSwitchTab = function (idx) {
             ensureNewPages();
 
-            // Новые изолированные экраны: 6 (Видео-румы) и 7 (Сообщества)
+            // Отдельный мир Live (индекс 8 — управляется js/live-room.js)
+            if (idx === 8 || idx === 'live') {
+                stopChatMicsSafely();
+                hideWelcomeScreen();
+                const vr = document.getElementById('video-rooms-page');
+                const cm = document.getElementById('communities-page');
+                if (vr) vr.classList.remove('active');
+                if (cm) cm.classList.remove('active');
+
+                const res = origSwitchTab.apply(this, arguments);
+                highlightBottomNav(8);
+                document.dispatchEvent(new CustomEvent('hf:tab-changed', { detail: { index: 8 } }));
+                return res;
+            }
+
+            // Изолированные экраны: 6 (Видео-румы) и 7 (Сообщества)
             if (idx === 6 || idx === 7) {
                 stopChatMicsSafely();
+                leaveLiveRoomSafely();
                 hideWelcomeScreen();
                 hideAllTabScreens();
 
@@ -307,12 +336,12 @@
                 window.currentIndex = idx;
                 highlightBottomNav(idx);
 
-                // Событие для будущих модулей (Этап 2 и Этап 3)
                 document.dispatchEvent(new CustomEvent('hf:tab-changed', { detail: { index: idx } }));
                 return;
             }
 
-            // Любая родная вкладка (0, 1, 2, 3, 4, 5): прячем заставку и новые экраны, отдаём родной логике
+            // Любая родная вкладка (0, 1, 2, 3, 4, 5)
+            leaveLiveRoomSafely();
             hideWelcomeScreen();
             const vr = document.getElementById('video-rooms-page');
             const cm = document.getElementById('communities-page');
@@ -321,7 +350,6 @@
 
             const res = origSwitchTab.apply(this, arguments);
 
-            // Подсветка нижней панели только для видимых кнопок (0, 3, 4); для 1 и 2 не путаем с 6 и 7
             if (idx === 0 || idx === 3 || idx === 4) {
                 highlightBottomNav(idx);
             } else if (idx === 1 || idx === 2 || idx === 5) {
@@ -332,12 +360,16 @@
             return res;
         };
 
+        // Сохраняем флаг live-room.js, чтобы избежать двойной обёртки
+        if (origSwitchTab._hfLiveHooked) {
+            wrappedSwitchTab._hfLiveHooked = true;
+        }
         wrappedSwitchTab._hfNavSwitchHooked = true;
         window._hfNavSwitchHooked = true;
         window.switchTab = wrappedSwitchTab;
     }
 
-    // 5. Настройка нижней панели: перевешиваем кнопки 2 -> 6 и 3 -> 7 + toggle на заставку
+    // 5. Настройка нижней панели: 2-я кнопка -> 8 (Live), 3-я -> 7 (Сообщества) + toggle на заставку
     function updateNavButtonLabel(btn, i18nKey) {
         if (!btn) return;
         const span = btn.querySelector('span');
@@ -362,14 +394,18 @@
         };
 
         const b0 = findNavBtn(0);
-        const b1 = findNavBtn(1);
-        const b2 = findNavBtn(2);
+        const b1 = container.querySelector('#nav-live-btn')
+            || container.querySelector('[onclick*="switchTab(8)"]')
+            || findNavBtn(1)
+            || (container.querySelector('.fa-video') && container.querySelector('.fa-video').closest('.nav-item, a, button'));
+        const b2 = findNavBtn(2)
+            || (container.querySelector('.fa-users') && container.querySelector('.fa-users').closest('.nav-item, a, button'));
         const b3 = findNavBtn(3);
         const b4 = findNavBtn(4);
 
         const mapping = [
             { btn: b0, orig: 0, target: 0 },
-            { btn: b1, orig: 1, target: 6, i18nKey: 'nav_video_rooms' },
+            { btn: b1, orig: 1, target: 8 }, // Live-мир (подписью управляет js/live-room.js)
             { btn: b2, orig: 2, target: 7, i18nKey: 'nav_communities' },
             { btn: b3, orig: 3, target: 3 },
             { btn: b4, orig: 4, target: 4 }
@@ -512,7 +548,7 @@
         if (typeof window.isChatTabVisibleNow === 'function' && !window._hfNavChatVisHooked) {
             const origIsChatVisible = window.isChatTabVisibleNow;
             window.isChatTabVisibleNow = function () {
-                if (window.currentIndex === -1 || window.currentIndex === 6 || window.currentIndex === 7) return false;
+                if (window.currentIndex === -1 || window.currentIndex === 6 || window.currentIndex === 7 || window.currentIndex === 8) return false;
                 if (isWelcomeVisible()) return false;
                 return origIsChatVisible.apply(this, arguments);
             };
@@ -568,8 +604,8 @@
         bootNavArchitecture();
         setTimeout(() => {
             bootNavArchitecture();
-            // Старт приложения на приветственной заставке (если не идёт активный звонок/конференция)
-            if (!STATE.initialHomeApplied && window.currentIndex !== 1 && window.currentIndex !== 2 && getWelcomeScreen()) {
+            // Старт приложения на приветственной заставке (если не идёт активный звонок, конференция или Live)
+            if (!STATE.initialHomeApplied && window.currentIndex !== 1 && window.currentIndex !== 2 && window.currentIndex !== 8 && getWelcomeScreen()) {
                 STATE.initialHomeApplied = true;
                 window.goHomeScreen();
             }
