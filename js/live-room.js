@@ -2140,7 +2140,7 @@
         }
     }
 
-    function openLiveTabScreen() {
+        function openLiveTabScreen() {
         const page = ensureLivePageMounted();
         if (!page) return;
 
@@ -2151,28 +2151,51 @@
         if (window.currentIndex === LIVE_TAB_INDEX && page.classList.contains('active')) {
             pages.forEach(p => p.classList.remove('active'));
             navLinks.forEach(l => l.classList.remove('active'));
-            window.currentIndex = null;
+            window.currentIndex = -1;
             if (typeof window.closeAllMenus === 'function') window.closeAllMenus();
             document.querySelectorAll('.app-modal').forEach(m => m.classList.remove('active'));
-            if (emptyState) emptyState.style.display = 'flex';
+            if (emptyState) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('active');
+                emptyState.style.display = 'flex';
+            }
             window.leaveLiveRoom(true);
             return;
+        }
+
+        if (typeof window.stopGlobalUnlimitedMic === 'function') {
+            try { window.stopGlobalUnlimitedMic(true); } catch (e) {}
+        }
+        if (typeof window.stopPrivateUnlimitedMic === 'function') {
+            try { window.stopPrivateUnlimitedMic(true); } catch (e) {}
+        }
+        if (typeof window.closeAllMicPopups === 'function') {
+            try { window.closeAllMicPopups(); } catch (e) {}
+        }
+        if (typeof window.speechSynthesis !== 'undefined') {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
         }
 
         if (typeof window.closeAllMenus === 'function') window.closeAllMenus();
         document.querySelectorAll('.app-modal').forEach(m => m.classList.remove('active'));
         pages.forEach(p => p.classList.remove('active'));
         navLinks.forEach(l => l.classList.remove('active'));
-        if (emptyState) emptyState.style.display = 'none';
+        if (emptyState) {
+            emptyState.classList.remove('active');
+            emptyState.style.display = 'none';
+        }
 
         page.classList.add('active');
         const liveBtn = document.getElementById('nav-live-btn') || navLinks[1];
         if (liveBtn) liveBtn.classList.add('active');
         window.currentIndex = LIVE_TAB_INDEX;
 
+        document.dispatchEvent(new CustomEvent('hf:tab-changed', { detail: { index: LIVE_TAB_INDEX } }));
+
         unlockLiveTTSOnGesture();
         window.enterLiveRoom();
-    }
+        }
+    
 
     function hookLiveSwitchTab() {
         if (typeof window.switchTab !== 'function') return;
