@@ -1,14 +1,11 @@
 // =======================================================
-// ФАЙЛ: js/live-room.js (OPEN LIVE ROOMS — PROTOTYPE: conference.js)
+// ФАЙЛ: js/live-room.js (OPEN LIVE ROOMS — v9)
 // - Отдельные открытые ("проходные") комнаты у каждого пользователя
-// - Камера при входе ВЫКЛЮЧЕНА (личный выбор каждого, до 6 видео в сетке)
-// - При выключенной камере свой фрейм и бегущая строка переводов продолжают работать
-// - Верхняя строка CC: оригиналы всех участников комнаты
-// - Внутренняя строка фрейма: медленная очередь переводов чужих фраз на твой активный язык
-// - Тап по видеофрейму -> ручная панель смены языка
-// - Тап по флагу -> информация о стране
-// - Корзина -> родная window.openTrashModal()
-// - Полная изоляция от switchTab(1) и switchTab(2)
+// - При создании своего эфира камера включается автоматически (можно выключить и просто писать)
+// - Заходящий в чужой эфир входит с выключенной камерой и может включить её сам (до 6 видео)
+// - Красный бейдж и рамка LIVE на аватарах слева горят у всех участников с включённой камерой
+// - Ввод с клавиатуры на Auto автоматически приводится к языку своего флага
+// - ИИ-голос (IA / KI) работает чисто в обе стороны с анти-эхо и без конфликта с mic-gate.js
 // =======================================================
 
 (function () {
@@ -137,7 +134,7 @@
         isLeaving: false,
         isStartingAgora: false,
         isTogglingCam: false,
-        camEnabled: false, // При входе камера ВСЕГДА выключена
+        camEnabled: false,
         facingMode: 'user',
         marqueeEnabled: true,
         agoraPausedForTranslation: false,
@@ -174,6 +171,7 @@
         listenerStartedAt: 0,
         serverOffset: 0,
         offsetSynced: false,
+        hasServerOffset: false,
         seenKeys: new Set(),
 
         // Медленные бегущие строки
@@ -351,7 +349,6 @@
         return { lang, flag, flagCode, isAuto: !manual };
     }
 
-    // Тап по флагу -> информация о стране (как в Сообществах)
     function openLiveCountryInfo(flagCode, flagEmoji, userName) {
         const fc = String(flagCode || 'un').toLowerCase();
         if (typeof window.showCountryInfo === 'function') {
@@ -814,6 +811,7 @@
     }
 
     function bindLivePageEvents(page) {
+        page.addEventListener('pointerdown', () => unlockLiveTTSOnGesture(), { passive: true });
         page.querySelector('#hf-lv-btn-direct')?.addEventListener('click', (e) => {
             e.stopPropagation();
             unlockLiveTTSOnGesture();
@@ -830,16 +828,19 @@
         });
         page.querySelector('#live-mic-btn')?.addEventListener('click', (e) => {
             e.stopPropagation();
+            unlockLiveTTSOnGesture();
             openLiveMicMenu();
         });
         page.querySelector('#live-send-btn')?.addEventListener('click', (e) => {
             e.stopPropagation();
+            unlockLiveTTSOnGesture();
             window.sendLiveRoomMsg();
         });
         page.querySelector('#live-chat-input')?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
+                unlockLiveTTSOnGesture();
                 window.sendLiveRoomMsg();
             }
         });
@@ -1014,9 +1015,32 @@
     // =======================================================
     // 6. БОКОВАЯ ПАНЕЛЬ КОМНАТ И ДИНАМИЧЕСКАЯ СЕТКА ВИДЕО (1..6)
     // =======================================================
-    function roomHasLiveCameras(ownerId) {
-        const room = LV.allActiveRooms && LV.allActiveRooms[String(ownerId)];
-        return Boolean(room && room.cameras && Object.keys(room.cameras).length > 0);
+    function findRoomWhereUserIsLive(userId) {
+        const uid = String(userId || '');
+        if (!uid) return null;
+        if (LV.roomCameras && LV.roomCameras[uid] && LV.roomCameras[uid].online && LV.currentRoomOwnerId) {
+            return String(LV.currentRoomOwnerId);
+        }
+        if (LV.allActiveRooms) {
+            const own = LV.allActiveRooms[uid];
+            if (own && own.cameras && own.cameras[uid] && own.cameras[uid].online) {
+                return uid;
+            }
+            for (const rOwner of Object.keys(LV.allActiveRooms)) {
+                const room = LV.allActiveRooms[rOwner];
+                if (room && room.cameras && room.cameras[uid] && room.cameras[uid].online) {
+                    return String(rOwner);
+                }
+            }
+        }
+        return null;
+    }
+
+    function isUserCameraLive(userId) {
+        const uid = String(userId || '');
+        if (!uid) return false;
+        if (uid === getMyId() && LV.camEnabled) return true;
+        return Boolean(findRoomWhereUserIsLive(uid));
     }
 
     function renderLiveSidebar() {
@@ -1027,14 +1051,14 @@
         const myName = (window.myUsername || 'Me').split(' ')[0];
         const myPhoto = (window.myProfileInfo && window.myProfileInfo.photo) || 'https://ui-avatars.com/api/?name=Me';
         const myFlag = getLiveNativeFlag(window.myProfileInfo);
-        const myRoomLive = roomHasLiveCameras(myId) || (LV.camEnabled && String(LV.currentRoomOwnerId) === myId);
+        const myCamLive = isUserCameraLive(myId);
         const mySel = String(LV.currentRoomOwnerId) === myId;
 
         let html = `
             <div class="chat-contact ${mySel ? 'active-room' : ''}" onclick="window.selectLiveRoom('${lvEscapeHtml(myId)}')">
-                <div class="chat-contact-icon" style="background-image:url('${lvEscapeHtml(myPhoto)}'); border-color:${myRoomLive ? '#ef4444' : (mySel ? '#00a884' : 'transparent')};">
+                <div class="chat-contact-icon" style="background-image:url('${lvEscapeHtml(myPhoto)}'); border-color:${myCamLive ? '#ef4444' : (mySel ? '#00a884' : 'transparent')};">
                     <span class="absolute -bottom-1 -right-1 text-[10px] bg-[#111b21] rounded-full px-0.5 leading-none">${lvEscapeHtml(myFlag)}</span>
-                    ${myRoomLive ? '<span class="absolute -top-1.5 left-1/2 -translate-x-1/2 px-1 py-[1px] rounded bg-red-600 text-[0.5rem] font-extrabold text-white">LIVE</span>' : ''}
+                    ${myCamLive ? '<span class="absolute -top-1.5 left-1/2 -translate-x-1/2 px-1 py-[1px] rounded bg-red-600 text-[0.5rem] font-extrabold text-white">LIVE</span>' : ''}
                 </div>
                 <span class="chat-contact-name">${lvEscapeHtml(myName)}</span>
             </div>
@@ -1042,19 +1066,21 @@
 
         const others = (window.participants || []).filter(p => p && p.id && p.id !== 'ai' && String(p.id) !== myId);
         others.sort((a, b) => {
-            const aLive = roomHasLiveCameras(a.id);
-            const bLive = roomHasLiveCameras(b.id);
+            const aLive = isUserCameraLive(a.id);
+            const bLive = isUserCameraLive(b.id);
             if (aLive !== bLive) return aLive ? -1 : 1;
             return 0;
         });
 
         others.forEach(p => {
             const pid = String(p.id);
-            const isLive = roomHasLiveCameras(pid);
+            const liveRoomOwner = findRoomWhereUserIsLive(pid);
+            const isLive = Boolean(liveRoomOwner);
+            const targetRoomId = liveRoomOwner || pid;
             const isSel = String(LV.currentRoomOwnerId) === pid;
             const photo = p.photo || 'https://ui-avatars.com/api/?name=U';
             html += `
-                <div class="chat-contact ${isSel ? 'active-room' : ''}" onclick="window.selectLiveRoom('${lvEscapeHtml(pid)}')">
+                <div class="chat-contact ${isSel ? 'active-room' : ''}" onclick="window.selectLiveRoom('${lvEscapeHtml(targetRoomId)}')">
                     <div class="chat-contact-icon" style="background-image:url('${lvEscapeHtml(photo)}'); border-color:${isLive ? '#ef4444' : (isSel ? '#00a884' : 'transparent')}; opacity:${isLive || isSel ? '1' : '0.72'};">
                         <span class="absolute -bottom-1 -right-1 text-[10px] bg-[#111b21] rounded-full px-0.5 leading-none">${lvEscapeHtml(p.flag || '🌐')}</span>
                         ${isLive ? '<span class="absolute -top-1.5 left-1/2 -translate-x-1/2 px-1 py-[1px] rounded bg-red-600 text-[0.5rem] font-extrabold text-white">LIVE</span>' : ''}
@@ -1102,7 +1128,6 @@
         const totalTiles = 1 + remoteCams.length;
         grid.className = totalTiles === 1 ? 'cols-1' : 'cols-2';
 
-        // Сохраняем текущее состояние строки переводов, чтобы не сбрасывать её при перерисовке
         const existingBar = document.getElementById('live-frame-bar');
 
         // 1. Мой фрейм (всегда есть, даже если камера выключена — в нём бежит перевод)
@@ -1125,12 +1150,10 @@
                     <img id="lv-flag-img-me" src="https://flagcdn.com/w40/${myInfo.flagCode}.png" class="w-6 rounded-sm border border-[#2a3942]">
                 </div>
             `;
-            // Тап по видеофрейму -> панель ручной смены языка
             myTile.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openLiveAvatarLangPanel();
             });
-            // Тап по флагу -> информация о стране (не открывает языковую панель)
             myTile.querySelector('#lv-flag-me').addEventListener('click', (e) => {
                 e.stopPropagation();
                 const cur = getMyEffectiveLiveInfo(LV.activeChannel);
@@ -1139,7 +1162,6 @@
             grid.appendChild(myTile);
         }
 
-        // Прикрепляем бегущую строку переводов внутрь моего фрейма
         if (!existingBar) {
             const bar = document.createElement('div');
             bar.id = 'live-frame-bar';
@@ -1155,9 +1177,17 @@
             myTile.appendChild(existingBar);
         }
 
-        // Обновляем мой фрейм (флаг, имя, видео/заглушка)
         const myFlagImg = document.getElementById('lv-flag-img-me');
         if (myFlagImg) myFlagImg.src = `https://flagcdn.com/w40/${myInfo.flagCode}.png`;
+        const myNameEl = document.getElementById('lv-name-me');
+        if (myNameEl) myNameEl.textContent = myName;
+        const myPhImg = document.getElementById('lv-ph-img-me');
+        if (myPhImg && myPhoto) {
+            myPhImg.src = myPhoto;
+            myPhImg.classList.remove('hidden');
+        }
+        const myPhTxt = document.getElementById('lv-ph-txt-me');
+        if (myPhTxt) myPhTxt.textContent = lt('live_cam_off');
         const myBadge = document.getElementById('lv-badge-me');
         if (myBadge) myBadge.classList.toggle('hidden', !LV.camEnabled);
         const myPh = document.getElementById('lv-ph-me');
@@ -1222,16 +1252,22 @@
     }
 
     // =======================================================
-    // 7. TTS + АНТИ-ЭХО (ПРОТОТИП conference.js)
+    // 7. TTS + АНТИ-ЭХО (ПРОТОТИП conference.js, СОВМЕСТИМО С mic-gate.js)
     // =======================================================
     function unlockLiveTTSOnGesture() {
-        if (LV.ttsUnlocked || typeof window.speechSynthesis === 'undefined') return;
+        if (typeof window.speechSynthesis === 'undefined') return;
         try {
             window.speechSynthesis.getVoices();
-            const silent = new SpeechSynthesisUtterance('');
-            silent.volume = 0;
-            window.speechSynthesis.speak(silent);
-            LV.ttsUnlocked = true;
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            if (!LV.ttsUnlocked) {
+                const silent = new SpeechSynthesisUtterance(' ');
+                silent.volume = 0;
+                silent.rate = 10;
+                // Не триггерим блокировку mic-gate.js на пустом прогреве
+                silent._hfGateTracked = true;
+                window.speechSynthesis.speak(silent);
+                LV.ttsUnlocked = true;
+            }
         } catch (e) {}
     }
 
@@ -1273,6 +1309,7 @@
             } catch (e) {}
             LV.recognition = null;
         }
+        syncLiveRemoteAudioVolume();
         if (LV.micActive) updateLiveMicPill('');
     }
 
@@ -1282,6 +1319,7 @@
             LV.ttsCooldownTimer = null;
             if (LV.ttsSpeaking || LV.ttsQueue.length > 0) return;
             LV.isSpeakingAI = false;
+            syncLiveRemoteAudioVolume();
             if (LV.micActive && LV.isActive) launchLiveRecognition();
         }, LIVE_ECHO_COOLDOWN_MS);
     }
@@ -1336,7 +1374,7 @@
 
         const utt = new SpeechSynthesisUtterance(item.text);
         utt.lang = speechLocale;
-        utt.rate = 1.06;
+        utt.rate = 1.04;
         utt.volume = 1.0;
         if (voice) utt.voice = voice;
 
@@ -1359,7 +1397,12 @@
             done();
         }, Math.min(18000, Math.max(4000, item.text.length * 140)));
 
-        try { window.speechSynthesis.speak(utt); } catch (e) { done(); }
+        try {
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utt);
+        } catch (e) {
+            done();
+        }
     }
 
     function enqueueLiveTTS(text, lang) {
@@ -1589,9 +1632,19 @@
         LV.isTogglingCam = true;
         try {
             if (!LV.camEnabled) {
+                // Если Agora ещё в процессе подключения — аккуратно дождёмся
+                let waitMs = 0;
+                while (LV.isStartingAgora && waitMs < 4000) {
+                    await new Promise(r => setTimeout(r, 150));
+                    waitMs += 150;
+                }
+                if (!LV.isActive || LV.isLeaving) return;
+
                 if (!LV.client || LV.client.connectionState !== 'CONNECTED') {
                     await startLiveAgora();
                 }
+                if (!LV.isActive || LV.isLeaving) return;
+
                 const toPublish = [];
                 if (!LV.localAudioTrack) {
                     try {
@@ -1644,9 +1697,6 @@
             LV.isTogglingCam = false;
         }
     };
-
-
-
 
     // =======================================================
     // 9. МИКРОФОН ЭФИРА (ПРОТОТИП conference.js)
@@ -1815,7 +1865,7 @@
         updateLiveMicPill('');
 
         await pauseLiveAgoraMicForTranslation();
-        await new Promise(r => setTimeout(r, 260));
+        await new Promise(r => setTimeout(r, 320));
         if (!LV.micActive) return;
 
         launchLiveRecognition();
@@ -1874,10 +1924,17 @@
         if (LV.myMemberRef) { LV.myMemberRef.remove().catch(() => {}); LV.myMemberRef = null; }
     }
 
-    window.selectLiveRoom = async function (ownerId) {
+    window.selectLiveRoom = async function (ownerId, opts) {
         if (!ownerId) return;
         const myId = getMyId() || 'guest';
         const targetId = String(ownerId);
+
+        // Повторный тап по уже открытой комнате не сбрасывает камеру и слушатели
+        if (String(LV.currentRoomOwnerId) === targetId && LV.msgListener) return;
+
+        const shouldAutoCam = (opts && typeof opts.autoStartCam === 'boolean')
+            ? opts.autoStartCam
+            : (targetId === myId);
 
         detachLiveRoomListeners();
         if (LV.camEnabled) await stopLocalLiveMedia();
@@ -1913,19 +1970,32 @@
             LV.roomCamsListener = LV.roomCamsRef.on('value', (snap) => {
                 LV.roomCameras = snap.val() || {};
                 renderLiveGrid();
+                renderLiveSidebar();
                 trySubscribeRoomUsers();
                 syncLiveRemoteAudioVolume();
             });
 
             LV.listenerStartedAt = Date.now() + (LV.serverOffset || 0);
             LV.msgRef = db.ref(`live_world/messages/${targetId}`);
+            // Отмечаем старую историю при входе по ключам (защита от рассинхрона часов устройств)
+            try {
+                const initSnap = await LV.msgRef.limitToLast(15).once('value');
+                initSnap.forEach(ch => { LV.seenKeys.add(ch.key); });
+            } catch (e) {}
+
+            if (String(LV.currentRoomOwnerId) !== targetId || !LV.isActive) return;
             LV.msgListener = LV.msgRef.limitToLast(15).on('child_added', handleIncomingLiveMsg);
         }
 
-        if (LV.isActive) {
+        if (LV.isActive && String(LV.currentRoomOwnerId) === targetId) {
             await startLiveAgora();
             trySubscribeRoomUsers();
             syncLiveRemoteAudioVolume();
+
+            // Создатель эфира входит сразу с включённой камерой (может выключить кнопкой в любой момент)
+            if (shouldAutoCam && LV.isActive && !LV.isLeaving && !LV.camEnabled && String(LV.currentRoomOwnerId) === targetId) {
+                await window.toggleLiveCamera();
+            }
         }
     };
 
@@ -1944,6 +2014,12 @@
         const safeId = getMyId() || 'guest';
         const safeName = (window.myUsername || (window.myProfileInfo && window.myProfileInfo.name) || 'User').split(' ')[0];
 
+        // Ввод с клавиатуры (в т.ч. на Auto) автоматически приводим к языку активного флага отправителя
+        let outboundText = cleanText;
+        if (sourceType === 'keyboard' && myInfo.lang) {
+            outboundText = await lvTranslateText(cleanText, myInfo.lang, 'auto');
+        }
+
         firebase.database().ref(`live_world/messages/${ownerId}`).push({
             userId: safeId,
             sessionId: window.mySessionId || 'sess',
@@ -1951,8 +2027,8 @@
             flag: myInfo.flag,
             flagCode: myInfo.flagCode,
             langCode: myInfo.lang,
-            originalText: cleanText,
-            text: cleanText,
+            originalText: outboundText,
+            text: outboundText,
             sourceType: sourceType,
             inputChannel: channel,
             timestamp: firebase.database.ServerValue.TIMESTAMP
@@ -1976,12 +2052,6 @@
         LV.seenKeys.add(snapshot.key);
         if (LV.seenKeys.size > 150) LV.seenKeys.delete(LV.seenKeys.values().next().value);
 
-        const serverNow = Date.now() + (LV.serverOffset || 0);
-        if (data.timestamp) {
-            if (LV.listenerStartedAt && data.timestamp < (LV.listenerStartedAt - 4000)) return;
-            if ((serverNow - data.timestamp) > 60000) return;
-        }
-
         const myId = getMyId();
         const senderId = String(data.userId || '');
         const isMe = (data.sessionId && data.sessionId === window.mySessionId) || (myId && senderId === myId);
@@ -1998,13 +2068,18 @@
         if (isMe) return;
 
         const myInfo = getMyEffectiveLiveInfo(LV.activeChannel);
-        const translated = (senderLang === myInfo.lang)
+        const translated = (senderLang === myInfo.lang && data.sourceType === 'keyboard')
             ? originalText
-            : await lvTranslateText(originalText, myInfo.lang, senderLang);
+            : await lvTranslateText(originalText, myInfo.lang, 'auto');
 
         enqueueLiveFrameTranslation(senderFlag, senderName, translated);
 
-        if (data.sourceType === 'ai-audio' && LV.isActive && LV.micActive && LV.micMode === 'ai-audio') {
+        // Озвучиваем ИИ-голосом, если отправитель говорит через ИИ ИЛИ у получателя включён режим ИИ
+        const shouldSpeakAI = LV.isActive && (
+            data.sourceType === 'ai-audio' ||
+            (LV.micActive && LV.micMode === 'ai-audio')
+        );
+        if (shouldSpeakAI) {
             enqueueLiveTTS(translated, myInfo.lang);
         }
     }
@@ -2026,7 +2101,7 @@
 
         LV.isActive = true;
         LV.isJoining = true;
-        LV.camEnabled = false; // При входе камера всегда выключена
+        LV.camEnabled = false;
         updateLiveCamButtons();
 
         try {
@@ -2034,7 +2109,11 @@
                 if (!LV.offsetSynced) {
                     LV.offsetSynced = true;
                     firebase.database().ref('.info/serverTimeOffset').on('value', (s) => {
-                        LV.serverOffset = s.val() || 0;
+                        const off = s.val();
+                        if (typeof off === 'number') {
+                            LV.serverOffset = off;
+                            LV.hasServerOffset = true;
+                        }
                     });
                 }
                 syncMyLiveChannelLang('avatar', undefined, LV.activeChannel === 'avatar');
@@ -2049,7 +2128,7 @@
             }
 
             const chosenRoom = targetOwnerId || LV.currentRoomOwnerId || myId;
-            await window.selectLiveRoom(chosenRoom);
+            await window.selectLiveRoom(chosenRoom, { autoStartCam: String(chosenRoom) === String(myId) });
         } finally {
             LV.isJoining = false;
         }
@@ -2140,7 +2219,7 @@
         }
     }
 
-        function openLiveTabScreen() {
+    function openLiveTabScreen() {
         const page = ensureLivePageMounted();
         if (!page) return;
 
@@ -2194,8 +2273,7 @@
 
         unlockLiveTTSOnGesture();
         window.enterLiveRoom();
-        }
-    
+    }
 
     function hookLiveSwitchTab() {
         if (typeof window.switchTab !== 'function') return;
