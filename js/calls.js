@@ -53,11 +53,6 @@ window.getFreshAgoraToken = async function() {
     });
 })();
 
-
-
-
-window.CALLS_AGORA_CHANNEL = "hello";
-
 window.currentCallerId = null;
 window.currentCallerFallback = null;
 window.currentIncomingSignalKey = null;
@@ -390,7 +385,7 @@ window.cancelOutgoingCall = function() {
         firebase.database().ref('signals/' + targetId).push({
             type: 'missed',
             callType: outgoingType,
-            callerName: window.myUsername,
+            callerName: window.myUsername || window.myProfileInfo.name || 'User',
             timestamp: firebase.database.ServerValue.TIMESTAMP
         });
         if (outgoingType === 'video') {
@@ -708,7 +703,7 @@ window.startWebRTC = async function(isCaller, targetId, isVideo = false) {
             window.setRemoteVideoVisible(false);
         });
 
-                const channelName = window.CALLS_AGORA_CHANNEL;
+        const channelName = window.CALLS_AGORA_CHANNEL;
         const freshToken = await window.getFreshAgoraToken();
         if (!freshToken) {
             throw new Error("Токен Agora не найден в Firebase (config/agoraToken)");
@@ -720,7 +715,6 @@ window.startWebRTC = async function(isCaller, targetId, isVideo = false) {
             freshToken,
             null
         );
-        
 
         const tracksToPublish = [];
 
@@ -888,6 +882,9 @@ window.startInAppCall = function(callType = 'voice') {
     window._vrLastMetaSig = '';
     window.voiceFriend = target;
 
+    const myName = window.myUsername || window.myProfileInfo.name || 'User';
+    const myPhoto = window.myProfileInfo.photo || 'https://ui-avatars.com/api/?name=U';
+
     firebase.database().ref('calls/' + window.myProfileInfo.id + '_' + target.id).remove();
 
     const callRef = firebase.database().ref('signals/' + target.id).push();
@@ -896,8 +893,8 @@ window.startInAppCall = function(callType = 'voice') {
         type: 'call',
         callType: normalizedType,
         callerId: window.myProfileInfo.id,
-        callerName: window.myUsername,
-        callerPhoto: window.myProfileInfo.photo,
+        callerName: myName,
+        callerPhoto: myPhoto,
         callerFlag: window.myProfileInfo.flag || '',
         callerFlagCode: window.myProfileInfo.flagCode || '',
         callerLang: window.myProfileInfo.langCode || window.myProfileInfo.lang || '',
@@ -909,9 +906,9 @@ window.startInAppCall = function(callType = 'voice') {
     if (window.sendPushNotification) {
         window.sendPushNotification(
             target.id,
-            { type: 'call', callerName: window.myUsername, callType: normalizedType },
+            { type: 'call', callerName: myName, callType: normalizedType },
             pushTitle,
-            `${window.myUsername} звонит вам!`
+            `${myName} звонит вам!`
         );
     }
 
@@ -930,7 +927,7 @@ window.startInAppCall = function(callType = 'voice') {
         firebase.database().ref('signals/' + target.id).push({
             type: 'missed',
             callType: normalizedType,
-            callerName: window.myUsername,
+            callerName: myName,
             timestamp: firebase.database.ServerValue.TIMESTAMP
         });
 
@@ -952,9 +949,9 @@ window.startInAppCall = function(callType = 'voice') {
         if (window.sendPushNotification) {
             window.sendPushNotification(
                 target.id,
-                { type: 'missed', callType: normalizedType, callerName: window.myUsername },
+                { type: 'missed', callType: normalizedType, callerName: myName },
                 missedTitle,
-                `Вы пропустили вызов от ${window.myUsername}`
+                `Вы пропустили вызов от ${myName}`
             );
         }
         window.currentCallerId = null;
@@ -1093,7 +1090,7 @@ window.declineCall = function() {
     if (window.currentCallerId) {
         firebase.database().ref('signals/' + window.currentCallerId).push({
             type: 'reject',
-            callerName: window.myUsername,
+            callerName: window.myUsername || window.myProfileInfo?.name || 'User',
             timestamp: firebase.database.ServerValue.TIMESTAMP
         });
     }
@@ -1142,7 +1139,7 @@ window.hangUpCall = function() {
         firebase.database().ref('signals/' + targetIdToCancel).push({
             type: unansweredTargetId ? 'missed' : 'reject',
             callType: unansweredType,
-            callerName: window.myUsername,
+            callerName: window.myUsername || window.myProfileInfo.name || 'User',
             timestamp: firebase.database.ServerValue.TIMESTAMP
         });
         firebase.database().ref('calls/' + window.myProfileInfo.id + '_' + targetIdToCancel).remove();
@@ -1244,14 +1241,13 @@ window.initSignalListener = function() {
     });
 };
 
-let signalInitCheck = setInterval(() => {
+window._signalInitCheck = setInterval(() => {
     const myId = window.myProfileInfo && window.myProfileInfo.id;
     if (myId && myId !== 'guest' && !window.isGuest && typeof firebase !== 'undefined') {
         window.initSignalListener();
-        clearInterval(signalInitCheck);
+        clearInterval(window._signalInitCheck);
     }
 }, 800);
-
 
 window.makeCallFromContact = function(userId, type = 'voice') {
     const target = (window.participants || []).find(p => String(p.id) === String(userId));
@@ -1261,7 +1257,6 @@ window.makeCallFromContact = function(userId, type = 'voice') {
     if ("vibrate" in navigator) navigator.vibrate([500, 200, 500]);
     window.startInAppCall(type);
 };
-
 
 // ==========================================
 // 3. СТАБИЛЬНЫЕ РУБИЛЬНИКИ КАМЕРЫ И МИКРОФОНА
