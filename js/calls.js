@@ -862,6 +862,10 @@ window.startInAppCall = function(callType = 'voice') {
         window.closePhoneChoiceModal();
         return;
     }
+    if (!window.myProfileInfo || !window.myProfileInfo.id) {
+        alert("Профиль ещё загружается, попробуйте через секунду.");
+        return;
+    }
     const target = { ...window.currentTargetUser };
     const normalizedType = (callType === 'video') ? 'video' : 'voice';
     window.closePhoneChoiceModal();
@@ -1242,7 +1246,11 @@ window._signalInitCheck = setInterval(() => {
 
 window.makeCallFromContact = function(userId, type = 'voice') {
     const target = (window.participants || []).find(p => String(p.id) === String(userId));
-    if (!target) return console.error("Юзер не найден");
+    if (!target) {
+        console.error("Юзер не найден:", userId);
+        alert("Контакт не найден в списке участников");
+        return;
+    }
 
     window.currentTargetUser = { ...target };
     if ("vibrate" in navigator) navigator.vibrate([500, 200, 500]);
