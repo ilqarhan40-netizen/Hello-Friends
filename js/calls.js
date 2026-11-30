@@ -25,8 +25,13 @@ window.CALLS_AGORA_TEMP_TOKEN = "";
 window.AGORA_TEMP_TOKEN = "";
 
 window.getFreshAgoraToken = async function() {
-    if (typeof firebase !== 'undefined' && firebase.database) {
-        try {
+    try {
+        if (
+            typeof firebase !== 'undefined' &&
+            firebase.apps &&
+            firebase.apps.length > 0 &&
+            typeof firebase.database === 'function'
+        ) {
             const snap = await firebase.database().ref('config/agoraToken').once('value');
             const tok = String(snap.val() || '').trim().replace(/^["']|["']$/g, '');
             if (tok) {
@@ -34,24 +39,34 @@ window.getFreshAgoraToken = async function() {
                 window.AGORA_TEMP_TOKEN = tok;
                 return tok;
             }
-        } catch (e) {}
-    }
+        }
+    } catch (e) {}
     return window.CALLS_AGORA_TEMP_TOKEN || "";
 };
 
 (function syncAgoraTokenFromFirebase() {
-    if (typeof firebase === 'undefined' || !firebase.database) {
-        setTimeout(syncAgoraTokenFromFirebase, 400);
-        return;
-    }
-    firebase.database().ref('config/agoraToken').on('value', (snap) => {
-        const tok = String(snap.val() || '').trim().replace(/^["']|["']$/g, '');
-        if (tok) {
-            window.CALLS_AGORA_TEMP_TOKEN = tok;
-            window.AGORA_TEMP_TOKEN = tok;
+    try {
+        if (
+            typeof firebase === 'undefined' ||
+            !firebase.apps ||
+            firebase.apps.length === 0 ||
+            typeof firebase.database !== 'function'
+        ) {
+            setTimeout(syncAgoraTokenFromFirebase, 500);
+            return;
         }
-    });
+        firebase.database().ref('config/agoraToken').on('value', (snap) => {
+            const tok = String(snap.val() || '').trim().replace(/^["']|["']$/g, '');
+            if (tok) {
+                window.CALLS_AGORA_TEMP_TOKEN = tok;
+                window.AGORA_TEMP_TOKEN = tok;
+            }
+        }, () => {});
+    } catch (e) {
+        setTimeout(syncAgoraTokenFromFirebase, 500);
+    }
 })();
+
 
 window.currentCallerId = null;
 window.currentCallerFallback = null;
