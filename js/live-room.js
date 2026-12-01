@@ -2363,3 +2363,120 @@
         bootLiveRoom();
     }
 })();
+
+// === LOCAL MUTE MODULE (LIVE) ===
+(function () {
+    'use strict';
+    const LV = window.HF_LIVE_ROOM;
+    if (!LV || window._hfLiveMuteInit) return;
+    window._hfLiveMuteInit = true;
+
+    LV.micMuted = false;
+    let busy = false;
+    let lastTap = 0;
+
+    function updateBtn() {
+        const btn = document.getElementById('live-mute-btn');
+        if (!btn) return;
+        btn.className = LV.micMuted
+            ? 'w-[44px] h-[44px] rounded-full bg-[#3a1d24] text-red-400 border border-red-500/50 flex justify-center items-center text-xl transition'
+            : 'w-[44px] h-[44px] rounded-full bg-[#202c33] text-white flex justify-center items-center text-xl hover:bg-[#2a3942] transition';
+        btn.innerHTML = LV.micMuted
+            ? '<i class="fa-solid fa-microphone-slash"></i>'
+            : '<i class="fa-solid fa-microphone"></i>';
+    }
+
+    function mountBtn() {
+        if (document.getElementById('live-mute-btn')) return;
+        const hangup = document.getElementById('live-hangup-btn');
+        if (!hangup || !hangup.parentNode) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'live-mute-btn';
+        btn.title = 'Mute Mic';
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.toggleLiveMute();
+        });
+        hangup.parentNode.insertBefore(btn, hangup);
+        updateBtn();
+    }
+
+    async function applyMute() {
+        const track = LV.localAudioTrack;
+        if (!track) return;
+        if (LV.micMuted) {
+            try { const mt = track.getMediaStreamTrack && track.getMediaStreamTrack(); if (mt) mt.enabled = false; } catch (e) {}
+            try { await track.setMuted(true); } catch (e) { try { await track.setEnabled(false); } catch (err) {} }
+        } else if (!LV.agoraPausedForTranslation) {
+            try {
+                if (typeof track.setEnabled === 'function' && track.enabled === false) await track.setEnabled(true);
+                await track.setMuted(false);
+            } catch (e) { try { await track.setEnabled(true); } catch (err) {} }
+            try { const mt = track.getMediaStreamTrack && track.getMediaStreamTrack(); if (mt) mt.enabled = true; } catch (e) {}
+        }
+    }
+
+    window.toggleLiveMute = async function () {
+        const now = Date.now();
+        if (busy || (now - lastTap) < 300) return;
+        lastTap = now;
+        busy = true;
+        try {
+            LV.micMuted = !LV.micMuted;
+            updateBtn();
+            if (LV.micMuted && LV.micActive && typeof window.stopLiveRoomMic === 'function') {
+                await window.stopLiveRoomMic(true);
+            }
+            await applyMute();
+        } finally {
+            busy = false;
+        }
+    };
+
+    if (typeof window.startLiveRoomMic === 'function') {
+        const origStart = window.startLiveRoomMic;
+        window.startLiveRoomMic = async function () {
+            if (LV.micMuted) { LV.micMuted = false; updateBtn(); }
+            return origStart.apply(this, arguments);
+        };
+    }
+    if (typeof window.stopLiveRoomMic === 'function') {
+        const origStop = window.stopLiveRoomMic;
+        window.stopLiveRoomMic = async function () {
+            const res = await origStop.apply(this, arguments);
+            if (LV.micMuted) await applyMute();
+            return res;
+        };
+    }
+    if (typeof window.toggleLiveCamera === 'function') {
+        const origCam = window.toggleLiveCamera;
+        window.toggleLiveCamera = async function () {
+            const res = await origCam.apply(this, arguments);
+            if (LV.micMuted) await applyMute();
+            return res;
+        };
+    }
+    if (typeof window.leaveLiveRoom === 'function') {
+        const origLeave = window.leaveLiveRoom;
+        window.leaveLiveRoom = async function () {
+            LV.micMuted = false;
+            updateBtn();
+            return origLeave.apply(this, arguments);
+        };
+    }
+
+    mountBtn();
+    setInterval(() => {
+        mountBtn();
+        if (!LV.isActive && LV.micMuted) {
+            LV.micMuted = false;
+            updateBtn();
+        } else if (LV.micMuted && LV.localAudioTrack) {
+            const mt = LV.localAudioTrack.getMediaStreamTrack && LV.localAudioTrack.getMediaStreamTrack();
+            if ((mt && mt.enabled) || !LV.localAudioTrack.muted) applyMute();
+        }
+    }, 500);
+})();
+    
