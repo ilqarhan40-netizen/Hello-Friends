@@ -1344,21 +1344,30 @@ if (window.OneSignalDeferred) {
     const toast = document.getElementById('toast-notification'); if (!toast) return;
 
     const isSplashVisible = () => {
-        const el = document.getElementById('welcome-user-photo');
-        if (!el) return false;
-        let cur = el;
-        while (cur && cur !== document.body && cur !== document.documentElement) {
-            const st = window.getComputedStyle(cur);
-            if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) {
-                return false;
-            }
-            cur = cur.parentElement;
+        const splash = document.getElementById('empty-state-screen');
+        if (!splash) return false;
+        const st = window.getComputedStyle(splash);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) {
+            return false;
         }
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+        const r = splash.getBoundingClientRect();
+        if (r.width < 100 || r.height < 100) return false;
+
+        const cx = Math.min(window.innerWidth - 10, Math.max(10, r.left + r.width / 2));
+        const cy = Math.min(window.innerHeight - 10, Math.max(10, r.top + r.height / 2));
+        const prevToastPE = toast.style.pointerEvents;
+        const prevSplashPE = splash.style.pointerEvents;
+        toast.style.pointerEvents = 'none';
+        if (st.pointerEvents === 'none') splash.style.pointerEvents = 'auto';
+        const hit = document.elementFromPoint(cx, cy);
+        toast.style.pointerEvents = prevToastPE;
+        splash.style.pointerEvents = prevSplashPE;
+
+        return !!(hit && (hit === splash || splash.contains(hit)));
     };
 
     if (isSplashVisible()) {
+        toast.style.transition = 'none';
         toast.style.opacity = '0';
         toast.style.top = '-100px';
         window._pendingToastArgs = [name, info, photoUrl, phoneStr];
@@ -1369,9 +1378,9 @@ if (window.OneSignalDeferred) {
                     window._pendingToastWatcher = null;
                     const args = window._pendingToastArgs;
                     window._pendingToastArgs = null;
-                    if (args) setTimeout(() => window.showToast.apply(null, args), 250);
+                    if (args) setTimeout(() => window.showToast.apply(null, args), 200);
                 }
-            }, 250);
+            }, 150);
         }
         return;
     }
@@ -1388,8 +1397,9 @@ if (window.OneSignalDeferred) {
     toast.style.transition = 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
     toast.style.opacity = '1'; toast.style.transform = 'translate(-50%, 0)'; toast.style.top = '15px';
     if (window.toastTimer) clearTimeout(window.toastTimer);
-    window.toastTimer = setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%, -20px)'; toast.style.top = '-100px'; }, 4000);
+    window.toastTimer = setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%, -20px)'; toast.style.top = '-100px'; }, 2500);
 };
+
 
 
         window.openAttachModal = function() { window.closeDropdown(); document.getElementById('attach-modal').classList.add('active'); };
