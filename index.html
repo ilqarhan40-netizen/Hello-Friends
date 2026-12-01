@@ -1341,21 +1341,56 @@ if (window.OneSignalDeferred) {
         };
 
         window.showToast = function(name, info, photoUrl, phoneStr) {
-            const toast = document.getElementById('toast-notification'); if(!toast) return;
-            document.getElementById('toast-name').innerText = name || 'User'; 
-            document.getElementById('toast-info').innerHTML = info || '';
-            const phoneEl = document.getElementById('toast-phone');
-            const descBox = document.getElementById('toast-desc-box');
-            if (phoneStr) { phoneEl.innerText = phoneStr; phoneEl.style.display = 'block'; } else { phoneEl.style.display = 'none'; }
-            if (info) { descBox.style.display = 'block'; } else { descBox.style.display = 'none'; }
-            const img = document.getElementById('toast-img'); const icon = document.getElementById('toast-icon-wrap');
-            if(photoUrl && photoUrl !== '') { img.src = photoUrl; img.style.display = 'block'; icon.style.display = 'none'; } 
-            else { img.style.display = 'none'; icon.style.display = 'flex'; }
-            toast.style.transition = 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)'; 
-            toast.style.opacity = '1'; toast.style.transform = 'translate(-50%, 0)'; toast.style.top = '15px';
-            if(window.toastTimer) clearTimeout(window.toastTimer);
-            window.toastTimer = setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%, -20px)'; toast.style.top = '-150px'; }, 6000); 
-        };
+    const toast = document.getElementById('toast-notification'); if (!toast) return;
+
+    const isSplashVisible = () => {
+        const el = document.getElementById('welcome-user-photo');
+        if (!el) return false;
+        let cur = el;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+            const st = window.getComputedStyle(cur);
+            if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) {
+                return false;
+            }
+            cur = cur.parentElement;
+        }
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+    };
+
+    if (isSplashVisible()) {
+        toast.style.opacity = '0';
+        toast.style.top = '-100px';
+        window._pendingToastArgs = [name, info, photoUrl, phoneStr];
+        if (!window._pendingToastWatcher) {
+            window._pendingToastWatcher = setInterval(() => {
+                if (!isSplashVisible()) {
+                    clearInterval(window._pendingToastWatcher);
+                    window._pendingToastWatcher = null;
+                    const args = window._pendingToastArgs;
+                    window._pendingToastArgs = null;
+                    if (args) setTimeout(() => window.showToast.apply(null, args), 250);
+                }
+            }, 250);
+        }
+        return;
+    }
+
+    document.getElementById('toast-name').innerText = name || 'User';
+    document.getElementById('toast-info').innerHTML = info || '';
+    const phoneEl = document.getElementById('toast-phone');
+    const descBox = document.getElementById('toast-desc-box');
+    if (phoneStr) { phoneEl.innerText = phoneStr; phoneEl.style.display = 'block'; } else { phoneEl.style.display = 'none'; }
+    if (info) { descBox.style.display = 'block'; } else { descBox.style.display = 'none'; }
+    const img = document.getElementById('toast-img'); const icon = document.getElementById('toast-icon-wrap');
+    if (photoUrl && photoUrl !== '') { img.src = photoUrl; img.style.display = 'block'; icon.style.display = 'none'; }
+    else { img.style.display = 'none'; icon.style.display = 'flex'; }
+    toast.style.transition = 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+    toast.style.opacity = '1'; toast.style.transform = 'translate(-50%, 0)'; toast.style.top = '15px';
+    if (window.toastTimer) clearTimeout(window.toastTimer);
+    window.toastTimer = setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translate(-50%, -20px)'; toast.style.top = '-100px'; }, 4000);
+};
+
 
         window.openAttachModal = function() { window.closeDropdown(); document.getElementById('attach-modal').classList.add('active'); };
         window.closeAttachModal = function() { document.getElementById('attach-modal').classList.remove('active'); };
