@@ -1,8 +1,8 @@
 // ============================================================
-// ЕДИНЫЙ МОДУЛЬ МИКРОФОНОВ (js/microphones.js)
+// ЕДИНЫЙ МОДУЛЬ МИКРОФОНОВ (js/microphones.js v6)
 // 1. Меню 4 независимых комнат (Global / Private / Conference / Video-Audio)
-// 2. Тихий микрофон + защита от эха при прослушивании (совместим с js/voice.js)
-// 3. Жёсткий замок языка строго по активному флагу (13 языков)
+// 2. Автоперевод речи в язык активного флага (как клавиатура в chat.js) + анти-эхо
+// 3. Тихий вокальный шумодав для Agora
 // 4. Локальный Mute перед красной трубкой в Конференции и Live (без calls.js)
 // ============================================================
 
@@ -218,7 +218,7 @@
             div.innerHTML = buildMicPopupHTML(cfg);
             mountTarget.appendChild(div);
         });
-        window.syncMicLangUI();
+        syncMicLangUIImpl();
         window.updateMicPopupsI18n();
     }
 
@@ -244,7 +244,7 @@
         const wasActive = popup.classList.contains('active');
         window.closeAllMicPopups();
         if (!wasActive) {
-            window.syncMicLangUI();
+            syncMicLangUIImpl();
             window.updateMicPopupsI18n();
             popup.classList.add('active');
         }
@@ -257,12 +257,14 @@
             if (cleanVal === 'auto') localStorage.removeItem('hf_global_mic_lang');
             else localStorage.setItem('hf_global_mic_lang', cleanVal);
             if (typeof window.syncMyGlobalChannelLang === 'function') window.syncMyGlobalChannelLang('mic');
+            if (typeof window.onGlobalMicLangChanged === 'function') window.onGlobalMicLangChanged();
         } else if (roomKey === 'private') {
             const rId = getPrivateRoomIdSafe();
             if (rId) {
                 if (cleanVal === 'auto') localStorage.removeItem('hf_priv_mic_lang_' + rId);
                 else localStorage.setItem('hf_priv_mic_lang_' + rId, cleanVal);
                 if (typeof window.syncMyPrivateChannelLang === 'function') window.syncMyPrivateChannelLang(rId, 'mic');
+                if (typeof window.onPrivateMicLangChanged === 'function') { try { window.onPrivateMicLangChanged(); } catch (e) {} }
             }
         } else if (roomKey === 'conf') {
             if (cleanVal === 'auto') localStorage.removeItem('hf_conf_mic_lang');
@@ -297,7 +299,10 @@
         }
     };
 
-    window.syncMicLangUI = function () {
+    function syncMicLangUIImpl() {
+        if (typeof window.updateChatMicMenuButtons === 'function') {
+            try { window.updateChatMicMenuButtons(); } catch (e) {}
+        }
         const gSel = document.getElementById('global-mic-lang');
         if (gSel) gSel.value = localStorage.getItem('hf_global_mic_lang') || 'auto';
 
@@ -313,11 +318,14 @@
 
         const vSel = document.getElementById('video-mic-lang');
         if (vSel) vSel.value = localStorage.getItem('hf_video_mic_lang') || 'auto';
-    };
+    }
 
-    window.saveRoomMicLang = function (val) {
+    function saveRoomMicLangImpl(val) {
         window.hfSaveRoomMic(detectRoomType(), val);
-    };
+    }
+
+    window.syncMicLangUI = syncMicLangUIImpl;
+    window.saveRoomMicLang = saveRoomMicLangImpl;
 
     window.updateMicPopupsI18n = function () {
         window.i18n = window.i18n || {};
@@ -331,6 +339,8 @@
     };
 
     function bindMenuHooks() {
+        window.syncMicLangUI = syncMicLangUIImpl;
+        window.saveRoomMicLang = saveRoomMicLangImpl;
         window.toggleUniversalMic = function (e, inputId) {
             window.hfOpenRoomMic(detectRoomType(inputId), e, inputId);
         };
@@ -367,7 +377,7 @@
     });
 
     // =========================================================================
-    // ЧАСТЬ 2. ТИХИЙ МИКРОФОН + ЖЁСТКИЙ ЗАМОК ЯЗЫКА ПО ФЛАГУ (ВСЕ 13 ЯЗЫКОВ)
+    // ЧАСТЬ 2. АВТОПЕРЕВОД РЕЧИ В ЯЗЫК ФЛАГА (КАК КЛАВИАТУРА) + АНТИ-ЭХО
     // =========================================================================
     const GATE = {
         activeBlocks: new Map(),
@@ -375,23 +385,8 @@
         recentPlaybackTexts: [],
         recentCommittedPhrases: [],
         activeRecognition: null,
-        langCache: new Map(),
-        sensitivity: 'strict' // тихий микрофон по умолчанию
-    };
-
-    const LATIN_LANGS = new Set(['en', 'de', 'tr', 'az', 'it', 'es', 'fr', 'pt']);
-
-    const LANG_MARKERS = {
-        en: new Set(['the', 'this', 'that', 'these', 'those', 'what', 'where', 'when', 'why', 'how', 'who', 'hello', 'hey', 'morning', 'evening', 'please', 'thank', 'thanks', 'sorry', 'yeah', 'your', 'our', 'their', 'they', 'she', 'have', 'has', 'had', 'does', 'did', 'were', 'could', 'would', 'should', 'going', 'want', 'need', 'know', 'think', 'speak', 'speaking', 'english', 'today', 'tomorrow', 'friend', 'friends', 'because', 'really', 'right', 'just', 'love', 'listen', 'message', 'good', 'very', 'much', 'with', 'from', 'about', 'there', 'here', 'yes', 'you', 'are', 'my', 'we', 'not', 'can', 'will']),
-        de: new Set(['ich', 'nicht', 'und', 'der', 'die', 'das', 'ein', 'eine', 'einen', 'einem', 'einer', 'ist', 'sind', 'war', 'haben', 'habe', 'hat', 'wir', 'ihr', 'euch', 'uns', 'mein', 'dein', 'sein', 'aber', 'oder', 'auch', 'noch', 'schon', 'sehr', 'gut', 'guten', 'morgen', 'abend', 'hallo', 'danke', 'bitte', 'entschuldigung', 'wie', 'geht', 'gehts', 'was', 'wer', 'wo', 'wann', 'warum', 'weil', 'wenn', 'dass', 'kann', 'kannst', 'muss', 'möchte', 'spreche', 'deutsch', 'heute', 'nein', 'dir', 'mir', 'dich', 'mich']),
-        fr: new Set(['bonjour', 'bonsoir', 'salut', 'merci', 'oui', 'je', 'tu', 'nous', 'vous', 'ils', 'elles', 'suis', 'sommes', 'êtes', 'sont', 'avec', 'pour', 'dans', 'mais', 'très', 'comment', 'allez', 'ça', 'quoi', 'pourquoi', 'quand', 'beaucoup', 'parle', 'français', 'demain', 'aujourd', 'pardon', 'excusez', 'mon', 'ton', 'votre', 'notre', 'pas', 'rien', 'tout']),
-        es: new Set(['hola', 'buenos', 'buenas', 'días', 'tardes', 'noches', 'gracias', 'favor', 'cómo', 'estás', 'estoy', 'estamos', 'qué', 'quién', 'dónde', 'cuándo', 'pero', 'también', 'muy', 'mucho', 'hablo', 'español', 'quiero', 'tengo', 'puedo', 'mañana', 'hoy', 'perdón', 'sí', 'nosotros', 'ustedes', 'vosotros']),
-        it: new Set(['ciao', 'buongiorno', 'buonasera', 'grazie', 'prego', 'scusa', 'scusi', 'stai', 'sto', 'bene', 'molto', 'perché', 'dove', 'cosa', 'chi', 'sono', 'siamo', 'siete', 'questo', 'questa', 'quello', 'anche', 'sempre', 'oggi', 'domani', 'parlo', 'italiano', 'voglio', 'posso', 'tutto', 'niente', 'allora', 'adesso']),
-        pt: new Set(['olá', 'oi', 'bom', 'boa', 'tarde', 'noite', 'obrigado', 'obrigada', 'você', 'vocês', 'estou', 'está', 'estamos', 'tudo', 'bem', 'muito', 'onde', 'quem', 'também', 'agora', 'hoje', 'amanhã', 'falo', 'português', 'quero', 'tenho', 'não', 'sim', 'meu', 'minha', 'nosso', 'nossa']),
-        tr: new Set(['merhaba', 'nasılsın', 'nasılsınız', 'iyiyim', 'teşekkür', 'teşekkürler', 'lütfen', 'evet', 'hayır', 'tamam', 'değil', 'şimdi', 'bugün', 'yarın', 'nerede', 'neden', 'nasıl', 'çok', 'güzel', 'istiyorum', 'biliyorum', 'konuşuyorum', 'türkçe', 'arkadaş', 'görüşürüz', 'günaydın', 'benim', 'senin', 'bizim']),
-        az: new Set(['salam', 'necəsən', 'necəsiz', 'necəsiniz', 'yaxşıyam', 'yaxşı', 'çox', 'sağ', 'təşəkkür', 'zəhmət', 'olmasa', 'bəli', 'xeyr', 'yox', 'mən', 'sən', 'deyil', 'indi', 'sabah', 'harada', 'niyə', 'necə', 'nə', 'istəyirəm', 'bilirəm', 'danışıram', 'azərbaycan', 'dost', 'görüşərik', 'axşamın', 'xeyir', 'mənim', 'sənin']),
-        ru: new Set(['привет', 'здравствуйте', 'спасибо', 'пожалуйста', 'хорошо', 'плохо', 'почему', 'сегодня', 'завтра', 'вчера', 'сейчас', 'здесь', 'там', 'когда', 'куда', 'откуда', 'очень', 'можно', 'нужно', 'хочу', 'знаю', 'говорю', 'русский', 'друг', 'друзья', 'дела', 'как', 'что', 'это', 'нет']),
-        kk: new Set(['сәлем', 'сәлеметсіз', 'рахмет', 'жақсы', 'жаман', 'неге', 'бүгін', 'ертең', 'кеше', 'қазір', 'мұнда', 'сонда', 'қашан', 'қайда', 'өте', 'болады', 'керек', 'қалайсың', 'қалайсыз', 'қазақша', 'дос', 'достар', 'иә', 'жоқ', 'мен', 'сен', 'бұл'])
+        transCache: new Map(),
+        sensitivity: 'strict'
     };
 
     function normText(str) {
@@ -478,116 +473,47 @@
         }
     }
 
-    // Проверка языка речи строго по активному флагу: 'allow' | 'reject' | 'check'
-    function quickLangCheck(text, expectedLang) {
-        if (!expectedLang) return 'allow';
+    // Перевод распознанной фразы в язык активного флага (1-в-1 как клавиатура в chat.js)
+    async function translateToFlagLang(text, targetLang) {
         const clean = String(text || '').trim();
-        if (!clean) return 'reject';
+        if (!clean || !targetLang) return clean;
 
-        const lettersOnly = clean.replace(/[^\p{L}]/gu, '');
-        if (!lettersOnly) return 'allow';
-
-        const total = lettersOnly.length;
-        const countRe = (re) => (lettersOnly.match(re) || []).length;
-        const cyr = countRe(/[\u0400-\u04FF]/g);
-        const lat = countRe(/[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/g);
-        const ar  = countRe(/[\u0600-\u06FF]/g);
-        const kana = countRe(/[\u3040-\u30FF]/g);
-        const han  = countRe(/[\u4E00-\u9FFF]/g);
-
-        // 1. Строгая проверка алфавита
-        if (expectedLang === 'ru' || expectedLang === 'kk') {
-            if (cyr / total < 0.7) return 'reject';
-            const hasKk = /[әғқңөұүһі]/i.test(clean);
-            if (expectedLang === 'ru' && hasKk) return 'reject';
-            if (expectedLang === 'kk' && hasKk) return 'allow';
-
-            const words = normText(clean).split(' ').filter(Boolean);
-            let ruHits = 0, kkHits = 0;
-            for (const w of words) {
-                if (LANG_MARKERS.ru.has(w)) ruHits++;
-                if (LANG_MARKERS.kk.has(w)) kkHits++;
-            }
-            if (expectedLang === 'ru') {
-                if (kkHits > 0 && ruHits === 0) return 'reject';
-                if (ruHits > 0 && kkHits === 0) return 'allow';
-            } else {
-                if (ruHits > 0 && kkHits === 0) return 'reject';
-                if (kkHits > 0 && ruHits === 0) return 'allow';
-            }
-            return 'check';
-        }
-
-        if (expectedLang === 'ar') return (ar / total >= 0.7) ? 'allow' : 'reject';
-        if (expectedLang === 'ja') return ((kana + han) / total >= 0.6) ? 'allow' : 'reject';
-        if (expectedLang === 'zh') return (kana === 0 && (han / total >= 0.6)) ? 'allow' : 'reject';
-
-        if (LATIN_LANGS.has(expectedLang)) {
-            if (cyr > 0 || ar > 0 || kana > 0 || han > 0) return 'reject';
-            if (lat / total < 0.7) return 'reject';
-
-            if (/[əƏ]/.test(clean)) return expectedLang === 'az' ? 'allow' : 'reject';
-            if (/[ß]/.test(clean)) return expectedLang === 'de' ? 'allow' : 'reject';
-            if (/[ñ¿¡]/i.test(clean)) return expectedLang === 'es' ? 'allow' : 'reject';
-            if (/[ãõ]/i.test(clean)) return expectedLang === 'pt' ? 'allow' : 'reject';
-            if (/[ğış]/i.test(clean) && expectedLang !== 'tr' && expectedLang !== 'az') return 'reject';
-
-            const words = normText(clean).split(' ').filter(Boolean);
-            const targetSet = LANG_MARKERS[expectedLang];
-            let targetHits = 0;
-            let bestForeignHits = 0;
-            let bestForeignLang = '';
-
-            if (targetSet) {
-                for (const w of words) if (targetSet.has(w)) targetHits++;
-            }
-            for (const [lang, set] of Object.entries(LANG_MARKERS)) {
-                if (lang === expectedLang || !LATIN_LANGS.has(lang)) continue;
-                let hits = 0;
-                for (const w of words) if (set.has(w)) hits++;
-                if (hits > bestForeignHits) {
-                    bestForeignHits = hits;
-                    bestForeignLang = lang;
-                }
-            }
-
-            if (bestForeignHits > 0 && targetHits === 0) {
-                if (bestForeignHits >= 2 || words.length <= 2 || (bestForeignLang === 'en' && expectedLang !== 'en')) {
-                    return 'reject';
-                }
-            }
-            if (bestForeignHits > targetHits && bestForeignHits >= 2) return 'reject';
-            if (targetHits >= 2 && bestForeignHits === 0) return 'allow';
-            if (targetHits === 1 && words.length === 1 && bestForeignHits === 0) return 'allow';
-
-            return 'check';
-        }
-
-        return 'allow';
-    }
-
-    async function detectLangRemote(text) {
-        const norm = normText(text);
-        if (!norm) return '';
-        if (GATE.langCache.has(norm)) return GATE.langCache.get(norm);
+        const tl = targetLang === 'zh' ? 'zh-CN' : targetLang;
+        const cacheKey = tl + '|' + normText(clean);
+        if (GATE.transCache.has(cacheKey)) return GATE.transCache.get(cacheKey);
 
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), 750) : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 1600) : null;
+
         try {
-            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(clean)}`;
             const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
             const data = await res.json();
-            const detected = normLangCode(data && data[2]);
-            if (detected) {
-                if (GATE.langCache.size > 200) GATE.langCache.clear();
-                GATE.langCache.set(norm, detected);
-                return detected;
+            if (data && Array.isArray(data[0])) {
+                const translated = data[0].map(s => (s && s[0]) ? s[0] : '').join('').trim();
+                if (translated) {
+                    if (GATE.transCache.size > 250) GATE.transCache.clear();
+                    GATE.transCache.set(cacheKey, translated);
+                    return translated;
+                }
             }
         } catch (e) {
         } finally {
             if (timer) clearTimeout(timer);
         }
-        return '';
+        return clean;
+    }
+
+    function buildSyntheticResultEvent(origEvent, text) {
+        const alt = { transcript: text, confidence: 0.99 };
+        const resItem = [alt];
+        resItem.isFinal = true;
+        return {
+            resultIndex: 0,
+            results: [resItem],
+            timeStamp: origEvent ? origEvent.timeStamp : Date.now(),
+            type: 'result'
+        };
     }
 
     // Блок микрофона при прослушивании <audio> (системные звуки игнорируем)
@@ -652,32 +578,53 @@
         window.speechSynthesis._hfMicHooked = true;
     }
 
-    // Обёртка SpeechRecognition: тихая, без зависания после прослушивания, строгий замок языка
+    // Обёртка SpeechRecognition: тихая + автоперевод фразы в язык активного флага
     const NativeSpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (NativeSpeechRec && !NativeSpeechRec._hfMicWrapped) {
-        function LockedSpeechRecognition() {
+        function TranslatedSpeechRecognition() {
             const nativeRec = new NativeSpeechRec();
             this._native = nativeRec;
             this._handlers = {};
             this._listeners = { result: [] };
             this._abortedByGate = false;
-            this._checkSeq = 0;
+            this._lastInterim = '';
+            this._deliveredFinal = false;
+            this._pendingTask = Promise.resolve();
 
             const self = this;
 
-            function deliver(event, finalTxt) {
+            function deliverFinal(origEvent, finalText) {
                 if (self._abortedByGate || isPlaybackBlocked()) return;
-                if (finalTxt) {
-                    if (isEchoOfPlayback(finalTxt)) return;
-                    if (isRecentDuplicate(finalTxt, 1500)) return;
-                    rememberCommittedPhrase(finalTxt);
-                }
+                const out = String(finalText || '').trim();
+                const cleanNorm = normText(out);
+                if (!cleanNorm) return;
+                if (cleanNorm.length < 2 && !isCJK(cleanNorm)) return;
+                if (isEchoOfPlayback(out)) return;
+                if (isRecentDuplicate(out, 1500)) return;
+
+                rememberCommittedPhrase(out);
+                const synEvent = buildSyntheticResultEvent(origEvent, out);
+
                 if (typeof self._handlers.onresult === 'function') {
-                    self._handlers.onresult.call(self, event);
+                    self._handlers.onresult.call(self, synEvent);
                 }
                 self._listeners.result.forEach(fn => {
-                    try { fn.call(self, event); } catch (e) {}
+                    try { fn.call(self, synEvent); } catch (e) {}
                 });
+            }
+
+            function queueTranslateAndDeliver(origEvent, rawText) {
+                const text = String(rawText || '').trim();
+                if (!text) return;
+                const cleanNorm = normText(text);
+                if (!cleanNorm || (cleanNorm.length < 2 && !isCJK(cleanNorm))) return;
+                if (isEchoOfPlayback(text)) return;
+
+                const targetLang = normLangCode(nativeRec.lang) || getActiveRoomSelectedLang();
+                const task = translateToFlagLang(text, targetLang).then((translated) => {
+                    deliverFinal(origEvent, translated || text);
+                });
+                self._pendingTask = self._pendingTask.then(() => task, () => task);
             }
 
             nativeRec.onresult = function (event) {
@@ -705,45 +652,43 @@
 
                 finalTxt = finalTxt.trim();
                 interimTxt = interimTxt.trim();
-                const textToCheck = finalTxt || interimTxt;
-                if (!textToCheck) return;
 
-                const cleanNorm = normText(textToCheck);
-                if (!cleanNorm) return;
                 if (finalTxt) {
-                    if (cleanNorm.length < 2 && !isCJK(cleanNorm)) return;
-                    // Отсекаем тихий фоновый шум и мусор
-                    if (maxFinalConf > 0 && maxFinalConf < 0.42 && cleanNorm.length < 10) return;
+                    const cleanNorm = normText(finalTxt);
+                    if (!cleanNorm || (cleanNorm.length < 2 && !isCJK(cleanNorm))) return;
+                    if (maxFinalConf > 0 && maxFinalConf < 0.30 && cleanNorm.length < 8) return;
+                    self._deliveredFinal = true;
+                    self._lastInterim = '';
+                    queueTranslateAndDeliver(event, finalTxt);
+                } else if (interimTxt && !isEchoOfPlayback(interimTxt)) {
+                    // Промежуточный текст держим внутри до конца фразы, чтобы не улетел без перевода
+                    self._lastInterim = interimTxt;
                 }
-
-                if (isEchoOfPlayback(textToCheck)) return;
-                if (isRecentDuplicate(textToCheck, finalTxt ? 1500 : 1000)) return;
-
-                const expectedLang = normLangCode(nativeRec.lang) || getActiveRoomSelectedLang();
-                const decision = quickLangCheck(textToCheck, expectedLang);
-
-                if (decision === 'reject') return;
-                if (decision === 'allow') {
-                    deliver(event, finalTxt);
-                    return;
-                }
-
-                // Неоднозначный текст: промежуточный не показываем, финальный проверяем точно
-                if (!finalTxt) return;
-
-                const mySeq = ++self._checkSeq;
-                detectLangRemote(finalTxt).then((detected) => {
-                    if (self._abortedByGate || isPlaybackBlocked()) return;
-                    if (detected && expectedLang && detected !== expectedLang) return;
-                    if (mySeq !== self._checkSeq && !finalTxt) return;
-                    deliver(event, finalTxt);
-                });
             };
 
-            ['onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onsoundend', 'onaudioend', 'onnomatch', 'onerror', 'onend'].forEach(prop => {
+            nativeRec.onend = function () {
+                const args = arguments;
+                const finishEnd = () => {
+                    if (GATE.activeRecognition === self) GATE.activeRecognition = null;
+                    if (typeof self._handlers.onend === 'function') {
+                        self._handlers.onend.apply(self, args);
+                    }
+                };
+
+                // Если движок закрылся на промежуточном тексте без isFinal — переводим и отправляем хвост
+                if (!self._abortedByGate && !self._deliveredFinal && self._lastInterim && !isPlaybackBlocked()) {
+                    const tail = self._lastInterim;
+                    self._lastInterim = '';
+                    self._deliveredFinal = true;
+                    queueTranslateAndDeliver(null, tail);
+                }
+
+                self._pendingTask.then(finishEnd, finishEnd);
+            };
+
+            ['onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onsoundend', 'onaudioend', 'onnomatch', 'onerror'].forEach(prop => {
                 nativeRec[prop] = function () {
-                    if (prop === 'onend' && GATE.activeRecognition === self) GATE.activeRecognition = null;
-                    if (self._abortedByGate && prop !== 'onend') return;
+                    if (self._abortedByGate) return;
                     if (typeof self._handlers[prop] === 'function') {
                         return self._handlers[prop].apply(self, arguments);
                     }
@@ -752,37 +697,39 @@
         }
 
         ['lang', 'continuous', 'interimResults', 'maxAlternatives', 'grammars'].forEach(prop => {
-            Object.defineProperty(LockedSpeechRecognition.prototype, prop, {
+            Object.defineProperty(TranslatedSpeechRecognition.prototype, prop, {
                 get() { return this._native[prop]; },
                 set(v) { this._native[prop] = v; }
             });
         });
 
         ['onresult', 'onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onsoundend', 'onaudioend', 'onnomatch', 'onerror', 'onend'].forEach(prop => {
-            Object.defineProperty(LockedSpeechRecognition.prototype, prop, {
+            Object.defineProperty(TranslatedSpeechRecognition.prototype, prop, {
                 get() { return this._handlers[prop] || null; },
                 set(fn) { this._handlers[prop] = (typeof fn === 'function') ? fn : null; }
             });
         });
 
-        LockedSpeechRecognition.prototype.start = function () {
+        TranslatedSpeechRecognition.prototype.start = function () {
             if (GATE.activeRecognition && GATE.activeRecognition !== this) {
                 try {
                     GATE.activeRecognition._abortedByGate = true;
                     GATE.activeRecognition._native.abort();
                 } catch (e) {}
             }
-            // Если язык не задан явно — подставляем активный флаг комнаты/профиля
             if (!normLangCode(this._native.lang)) {
                 const langCode = getActiveRoomSelectedLang();
                 this._native.lang = BCP47_MAP[langCode] || 'en-US';
             }
             this._abortedByGate = false;
+            this._lastInterim = '';
+            this._deliveredFinal = false;
+            this._pendingTask = Promise.resolve();
             GATE.activeRecognition = this;
             return this._native.start();
         };
 
-        LockedSpeechRecognition.prototype.stop = function () {
+        TranslatedSpeechRecognition.prototype.stop = function () {
             if (GATE.activeRecognition === this) GATE.activeRecognition = null;
             if (!this._handlers.onresult && !this._handlers.onend) {
                 this._abortedByGate = true;
@@ -791,13 +738,14 @@
             return this._native.stop();
         };
 
-        LockedSpeechRecognition.prototype.abort = function () {
+        TranslatedSpeechRecognition.prototype.abort = function () {
             this._abortedByGate = true;
+            this._lastInterim = '';
             if (GATE.activeRecognition === this) GATE.activeRecognition = null;
             return this._native.abort();
         };
 
-        LockedSpeechRecognition.prototype.addEventListener = function (type, fn, opts) {
+        TranslatedSpeechRecognition.prototype.addEventListener = function (type, fn, opts) {
             if (type === 'result' && typeof fn === 'function') {
                 this._listeners.result.push(fn);
                 return;
@@ -805,7 +753,7 @@
             return this._native.addEventListener(type, fn, opts);
         };
 
-        LockedSpeechRecognition.prototype.removeEventListener = function (type, fn, opts) {
+        TranslatedSpeechRecognition.prototype.removeEventListener = function (type, fn, opts) {
             if (type === 'result') {
                 this._listeners.result = this._listeners.result.filter(f => f !== fn);
                 return;
@@ -813,9 +761,9 @@
             return this._native.removeEventListener(type, fn, opts);
         };
 
-        LockedSpeechRecognition._hfMicWrapped = true;
-        if (window.SpeechRecognition) window.SpeechRecognition = LockedSpeechRecognition;
-        if (window.webkitSpeechRecognition) window.webkitSpeechRecognition = LockedSpeechRecognition;
+        TranslatedSpeechRecognition._hfMicWrapped = true;
+        if (window.SpeechRecognition) window.SpeechRecognition = TranslatedSpeechRecognition;
+        if (window.webkitSpeechRecognition) window.webkitSpeechRecognition = TranslatedSpeechRecognition;
     }
 
     // =========================================================================
@@ -952,7 +900,6 @@
                 noiseFloor = Math.min(0.08, noiseFloor * 0.99 + rms * 0.01);
             }
 
-            // Тихий строгий порог: фон комнаты и дальние звуки не открывают микрофон
             const openTh = Math.max(0.018, noiseFloor * 2.2 + 0.009);
             const closeTh = Math.max(0.010, noiseFloor * 1.45 + 0.005);
             const nowMs = Date.now();
@@ -1306,7 +1253,7 @@
     window.addEventListener('load', function () {
         initAll();
         setTimeout(() => {
-            window.syncMicLangUI();
+            syncMicLangUIImpl();
             window.updateMicPopupsI18n();
         }, 600);
     });
