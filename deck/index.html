@@ -2,293 +2,231 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Hello Friends — Investor Deck & Interactive Album (EN / RU)</title>
-<meta name="description" content="Hello Friends — The Global Smart Network Without Language Barriers. Interactive Investor Album.">
-<meta property="og:title" content="Hello Friends — Investor Album (EN / RU)">
-<meta property="og:description" content="Global Smart Network: live AI translation (13+ to all world languages), AI voice calls, Live rooms, CV talents & staged roadmap ($25K → $250K).">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hello Friends — Investor Deck (EN / RU)</title>
 <meta name="theme-color" content="#071016">
 <style>
-  :root {
-    --bg: #071016;
-    --card: #101d26;
-    --card2: #142530;
-    --mint: #00e5b0;
-    --teal: #00a884;
-    --cyan: #38bdf8;
-    --gold: #facc15;
-    --red: #f87171;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --s: 1;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    width: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none;
-    background: radial-gradient(circle at 75% 18%, #0c2b27 0%, #071016 58%, #04090d 100%);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
-    user-select: none; -webkit-user-select: none; touch-action: manipulation;
-  }
-  .app { width: 100%; height: 100%; display: flex; flex-direction: column; }
+:root{--mint:#00e5b0;--teal:#00a884;--cyan:#38bdf8;--gold:#facc15;--text:#f1f5f9;--muted:#94a3b8;--s:1}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100dvh;overflow:hidden;background:radial-gradient(circle at 75% 18%,#0c2b27 0%,#071016 58%,#04090d 100%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;user-select:none;touch-action:manipulation}
+.app{width:100%;height:100%;display:flex;flex-direction:column}
+.bar{height:46px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(7,16,22,.88);border-bottom:1px solid rgba(255,255,255,.07);z-index:20;flex-shrink:0}
+.bar.bot{border-bottom:none;border-top:1px solid rgba(255,255,255,.07)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13.5px;white-space:nowrap}
+.logo{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--mint));color:#041410;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center}
+.btns{display:flex;gap:6px}
+.btn{height:30px;padding:0 11px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:#13222c;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.btn.on{background:linear-gradient(135deg,var(--teal),var(--mint));color:#041410;border-color:transparent}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 14px;position:relative;perspective:2000px}
+.book{position:relative;width:min(100%,calc((100dvh - 112px)*16/9));aspect-ratio:16/9;max-width:1280px;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.75),0 0 0 1px rgba(0,229,176,.28);background:#091117;transform-style:preserve-3d}
+.vp{position:relative;width:100%;height:100%;border-radius:14px;overflow:hidden;cursor:pointer;transform-style:preserve-3d}
+.layer{position:absolute;inset:0;backface-visibility:hidden;transform-style:preserve-3d;overflow:hidden}
+.slide{width:1280px;height:720px;transform:scale(var(--s));transform-origin:top left;position:relative;overflow:hidden;background:radial-gradient(circle at 82% 16%,rgba(0,168,132,.18),transparent 45%),radial-gradient(circle at 15% 88%,rgba(14,165,233,.12),transparent 42%),#091117}
+.nxt-out{transform-origin:left center;z-index:5;animation:no .55s ease forwards}
+.nxt-in{z-index:3;animation:ni .55s ease forwards}
+.prv-in{transform-origin:left center;z-index:5;animation:pi .55s ease forwards}
+.prv-out{z-index:3;animation:po .55s ease forwards}
+@keyframes no{0%{transform:rotateY(0)}100%{transform:rotateY(-100deg);opacity:0}}
+@keyframes ni{0%{transform:scale(.98);filter:brightness(.7)}100%{transform:scale(1);filter:brightness(1)}}
+@keyframes pi{0%{transform:rotateY(-100deg);opacity:.2}100%{transform:rotateY(0);opacity:1}}
+@keyframes po{0%{filter:brightness(1)}100%{filter:brightness(.65)}}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.08);z-index:12}
+.fill{height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--mint))}
+.toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(7,16,22,.9);border:1px solid var(--mint);padding:10px 20px;border-radius:99px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:20}
+.toast.show{opacity:1}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:56px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(7,16,22,.6);color:#fff;font-size:22px;cursor:pointer;z-index:15}
+.nav.l{left:8px}.nav.r{right:8px}
+.meta{min-width:0;overflow:hidden}.meta b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta small{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:12.5px;font-weight:800;color:var(--mint);flex-shrink:0}
+.drawer{position:fixed;inset:0;background:rgba(3,8,12,.78);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.drawer.open{display:flex}
+.dbox{width:100%;max-width:1000px;max-height:75dvh;background:#0d1820;border:1px solid rgba(0,229,176,.3);border-radius:16px 16px 0 0;padding:14px;display:flex;flex-direction:column;gap:10px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;overflow-y:auto}
+.ditem{background:#12202a;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:9px;cursor:pointer;font-size:12px}
+.ditem.act{border:2px solid var(--mint);background:rgba(0,229,176,.12)}
+.ditem small{display:block;color:var(--muted);font-size:10.5px;margin-top:2px}
+/* Slide inner layout */
+.top-line{position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,var(--teal),var(--mint),var(--cyan))}
+.pad{padding:44px 58px 54px;height:100%;display:flex;flex-direction:column}
+.kicker{font-size:13px;font-weight:800;letter-spacing:.12em;color:var(--mint);text-transform:uppercase;margin-bottom:8px}
+.h1{font-size:38px;font-weight:900;color:#fff;line-height:1.12}
+.sub{font-size:19px;color:#b8c9d8;margin:6px 0 24px}
+.grid{display:grid;gap:18px;flex:1;align-content:center}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(180deg,rgba(20,37,48,.94),rgba(13,25,33,.94));border:1px solid rgba(0,229,176,.22);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:8px}
+.card.w{border-color:rgba(248,113,113,.35)}.card.w h3{color:#fca5a5}
+.card h3{font-size:18px;font-weight:800;color:var(--mint)}
+.card p{font-size:14.5px;color:#e4eef7;line-height:1.45}
+.card .ru{font-size:13.5px;color:#9bb2c5;line-height:1.4}
+.kpi{font-size:34px;font-weight:900;color:var(--mint)}
+.foot{position:absolute;bottom:16px;left:58px;right:58px;display:flex;justify-content:space-between;font-size:12.5px;color:#7e95a8;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+.foot b{color:var(--mint)}
+/* Cover */
+.cov{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:54px 60px 44px;text-align:center;background:radial-gradient(circle at 50% 50%,#0e3a42 0%,#081c26 52%,#050f16 100%)}
+.globe{width:250px;height:250px;border-radius:50%;position:relative;overflow:hidden;background:radial-gradient(circle at 34% 30%,#38e8d8,#0ea5a4 30%,#0c576e 66%,#062133);box-shadow:inset -24px -22px 44px rgba(2,12,22,.85),0 0 44px rgba(0,229,176,.55)}
+.gmap{position:absolute;top:0;left:0;width:500px;height:250px;animation:spin 15s linear infinite}
+@keyframes spin{from{transform:translateX(0)}to{transform:translateX(-250px)}}
+.cta{padding:14px 32px;border-radius:99px;background:linear-gradient(135deg,var(--teal),var(--mint));color:#041511;font-size:18px;font-weight:900;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <div class="brand"><div class="logo">HF</div>Hello Friends • Deck</div>
+    <div class="btns">
+      <button class="btn on" id="pBtn" onclick="togglePlay()">⏸ Стоп</button>
+      <button class="btn" id="sBtn" onclick="cycleSpeed()">6 сек</button>
+      <button class="btn" onclick="openD()">☰ 18</button>
+      <button class="btn" onclick="fs()">⛶</button>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="book">
+      <div class="vp" id="vp">
+        <div class="layer" id="l1"><div class="slide" id="i1"></div></div>
+        <div class="layer" id="l2" style="display:none"><div class="slide" id="i2"></div></div>
+        <div class="toast" id="toast">Пауза</div>
+        <div class="prog"><div class="fill" id="fill"></div></div>
+      </div>
+      <button class="nav l" onclick="step(-1)">‹</button>
+      <button class="nav r" onclick="step(1)">›</button>
+    </div>
+  </div>
+  <div class="bar bot">
+    <div class="meta"><b id="mEn">01 • Welcome</b><small id="mRu">Заставка</small></div>
+    <div class="cnt" id="cnt">01 / 18</div>
+  </div>
+</div>
+<div class="drawer" id="drw" onclick="if(event.target===this)closeD()">
+  <div class="dbox">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="color:var(--mint)">Все слайды (18)</b><button class="btn" onclick="closeD()">✕</button></div>
+    <div class="dgrid" id="dgrid"></div>
+  </div>
+</div>
+<script>
+const GLOBE=`<svg class="gmap" viewBox="0 0 500 250"><g fill="#4ff2bc" opacity=".88"><path d="M20,70 Q42,40 78,46 Q100,60 88,92 Q70,115 48,112 Z"/><path d="M70,126 Q92,124 106,152 Q96,192 78,212 Q60,186 62,152 Z"/><path d="M124,44 Q168,32 214,46 Q240,64 230,102 Q202,124 176,116 Q152,140 158,174 Q138,186 126,150 Z"/><path d="M192,148 Q220,142 232,166 Q224,190 200,186 Z"/><path d="M270,70 Q292,40 328,46 Q350,60 338,92 Q320,115 298,112 Z"/><path d="M320,126 Q342,124 356,152 Q346,192 328,212 Q310,186 312,152 Z"/><path d="M374,44 Q418,32 464,46 Q490,64 480,102 Q452,124 426,116 Q402,140 408,174 Q388,186 376,150 Z"/><path d="M442,148 Q470,142 482,166 Q474,190 450,186 Z"/></g></svg>`;
+const foot=n=>`<div class="foot"><span>HF Hello Friends • Global Smart Network • hellofriends.chat</span><b>${n} / 18</b></div>`;
+const mk=(k,h,s,cols,cards,n)=>`<div class="top-line"></div><div class="pad"><div class="kicker">${k}</div><div class="h1">${h}</div><div class="sub">${s}</div><div class="grid ${cols}">${cards.map(c=>`<div class="card ${c.w?'w':''}">${c.kpi?`<div class="kpi" style="color:${c.col||'var(--mint)'}">${c.kpi}</div>`:''}<h3>${c.t}</h3><p>${c.e}</p>${c.r?`<div class="ru">${c.r}</div>`:''}</div>`).join('')}</div></div>${foot(n)}`;
 
-  /* Topbar */
-  .topbar {
-    height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: rgba(7, 16, 22, 0.86); border-bottom: 1px solid rgba(255,255,255,0.06);
-    backdrop-filter: blur(12px); z-index: 30; flex-shrink: 0;
-  }
-  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-  .hf-logo {
-    width: 28px; height: 28px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--teal), var(--mint));
-    color: #04130f; font-weight: 900; font-size: 12px;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 14px rgba(0,229,176,0.45); flex-shrink: 0;
-  }
-  .brand-title { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand-title span { color: var(--mint); font-weight: 600; font-size: 12px; margin-left: 6px; }
-  .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .chip-btn {
-    height: 32px; padding: 0 11px; border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.13); background: rgba(20, 34, 43, 0.9);
-    color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px; transition: .18s;
-  }
-  .chip-btn:hover { border-color: var(--mint); color: var(--mint); }
-  .chip-btn.primary { background: linear-gradient(135deg, var(--teal), var(--mint)); color: #041410; border-color: transparent; }
-  .chip-btn.icon-only { width: 32px; padding: 0; justify-content: center; font-size: 14px; }
+const SLIDES=[
+{en:"Welcome • Hello Friends",ru:"Заставка • Один мир — одно общение",html:`<div class="top-line"></div><div class="cov"><div><div style="font-size:22px;letter-spacing:.16em;color:#cdf6ec;font-weight:800">WELCOME TO THE SOCIAL MESSENGER</div><div style="font-size:66px;font-weight:900;letter-spacing:.22em;margin-top:6px">HELLO FRIENDS</div></div><div class="globe">${GLOBE}</div><div><div style="font-size:32px;font-weight:900;color:var(--mint)">ONE WORLD — ONE CONVERSATION</div><div style="font-size:16px;color:#cfe2ee;margin-top:6px">ОДИН МИР — ОДНО ОБЩЕНИЕ • ГЛОБАЛЬНАЯ СМАРТ-СЕТЬ БЕЗ ГРАНИЦ</div><div style="font-size:14px;color:#8cb2c4;margin-top:8px;font-weight:800">hellofriends.chat</div></div></div>`},
+{en:"Overview • Global Smart Network",ru:"Титул • Глобальная смарт-сеть",html:mk("INVESTOR DECK • 2026","Hello Friends — Global Smart Network","Глобальная смарт-сеть без языковых барьеров","g2",[
+{kpi:"13+ → All",t:"Live AI Translation",e:"13 core languages live today — modular engine scales to all world languages.",r:"13 базовых языков работают сейчас, с интеграцией всех языков мира."},
+{kpi:"Live + AI",t:"Voice Calls & Video Rooms",e:"AI-translated voice calls, Live video rooms with running-line CC subtitles.",r:"Звонки с синхронным ИИ-переводом и Live-комнаты с бегущей строкой."},
+{kpi:"Super-App",t:"Talents, Communities & Email",e:"Chats, calls, communities, structured CV cards, wallet & built-in email.",r:"Чаты, звонки, сообщества, резюме CV, кошелёк и встроенная почта."},
+{kpi:"$25K → $250K",t:"Staged Investment Plan",e:"4-week native store launch ($25K) scaling to 1M+ users ($250K).",r:"Быстрый релиз в сторах за 1 месяц ($25K) и масштаб до 1 млн+."}
+],"02")},
+{en:"Market Opportunity",ru:"Проблема и решение",html:mk("01 • MARKET OPPORTUNITY","The Language Barrier Is Still Unsolved","Языковой барьер в глобальном общении всё ещё не решён","g2",[
+{w:1,t:"Problem: Fragmented Messengers",e:"WhatsApp & Telegram lack native multi-language live broadcast and AI voice-call translation.",r:"Мессенджеры не переводят живые звонки и групповые диалоги на разные языки."},
+{t:"Solution: Zero-Friction AI Translation",e:"Everyone speaks and writes in their native language — translated instantly in real time.",r:"Каждый говорит и пишет на родном языке — перевод идёт мгновенно."},
+{w:1,t:"Problem: Lost Global Clients",e:"Freelancers, expats, and businesses lose international deals due to language barriers.",r:"Специалисты и бизнес теряют зарубежных клиентов из-за незнания языка."},
+{t:"Solution: All-in-One Ecosystem",e:"Messaging, Live Rooms, AI Calls, CV Talent Hub, and Email inside one mobile app.",r:"Мессенджер, Live-комнаты, ИИ-звонки, биржа CV и почта в одном приложении."}
+],"03")},
+{en:"Onboarding & Smart Profile",ru:"Быстрый вход и умный профиль",html:mk("02 • SEAMLESS ONBOARDING","Instant Access & Smart Auto-Language Profile","Мгновенный вход и умный профиль с автоязыком","g3",[
+{t:"1-Click Global Auth",e:"Sign in via Google Account or any email provider at hellofriends.chat in 5 seconds.",r:"Вход через Google или любую почту без сложных настроек."},
+{t:"Auto-Language Detection",e:"Country flag and phone prefix automatically configure live translation across the app.",r:"Флаг страны и код телефона сами настраивают переводчик."},
+{t:"Verified Digital Identity",e:"Bio, spoken languages, and contacts ready for both social chats and B2B networking.",r:"Единый профиль для дружеского и делового международного общения."}
+],"04")},
+{en:"Global Chat (13+ → All Languages)",ru:"Глобальный чат и перевод",html:mk("03 • CORE ENGINE","13 Core Languages Live — Scalable to All","13 базовых языков работают — интеграция всех языков мира","g3",[
+{t:"Multi-Language Broadcast",e:"DE, AZ, RU, FR, IT, EN, KK, ES, TR, AR, PT, JA, ZH live now — scales to all world languages.",r:"13 языков уже в работе; архитектура готова к подключению всех языков."},
+{t:"Running-Line CC Ticker",e:"Real-time closed-caption ticker at the top displays live translations with country flags.",r:"Верхняя бегущая строка CC с флагами стран показывает живой перевод."},
+{t:"Voice-to-Translation (MIC ON)",e:"Speak naturally — speech is transcribed and translated to every participant simultaneously.",r:"Говорите голосом — речь сама переводится для всех участников чата."}
+],"05")},
+{en:"Voice Input & Quick Hub",ru:"Голосовой ввод и инструменты",html:mk("04 • VOICE & PRODUCTIVITY","Auto-Voice Input & In-Chat Action Suite","Умный микрофон и супер-меню прямо внутри чата","g3",[
+{t:"Auto-Profile Speech AI",e:"Voice-to-Text automatically locks onto the user's profile language with zero switching.",r:"Речь в текст сама подхватывает язык профиля без ручного выбора."},
+{t:"In-Chat Action Dock",e:"1 tap opens Calendar, QR Sharing, Built-In Email, Geolocation, and Cloud Data.",r:"Календарь, QR-код, почта, геолокация и облако в одно касание."},
+{t:"Mobile-First UX",e:"Designed for high daily retention and fast cross-border workflows on smartphones.",r:"Максимальное удобство на мобильных устройствах без лишних переходов."}
+],"06")},
+{en:"AI-Translated Voice Calls",ru:"Входящие звонки с ИИ-переводчиком",html:mk("05 • KILLER FEATURE","Answer Calls with Real-Time AI Translator","Отвечайте на звонки с голосовым ИИ-переводчиком","g3",[
+{t:"Smart AI Answer Button",e:"When a foreign contact calls, 'Answer with AI Translator' appears automatically with their flag.",r:"При звонке из другой страны появляется кнопка «Ответить с ИИ-переводчиком»."},
+{t:"Neural Voice Scaling",e:"13 core languages today — Stage 2 expands to 50–100+ world languages and natural AI voices.",r:"13 языков сейчас, на 2-м этапе — 50–100+ языков и живые нейро-голоса."},
+{t:"Missed Call Recovery",e:"In-app banners alert users to missed audio/video calls with 1-tap Callback.",r:"Баннеры пропущенных звонков с мгновенной кнопкой «Перезвонить»."}
+],"07")},
+{en:"Live Video Rooms + CC",ru:"Live-комнаты с бегущей строкой",html:mk("06 • LIVE VIDEO ROOMS","Live Video Rooms with Real-Time CC & AI","Живые видеокомнаты с бегущей строкой и режимом ИИ","g3",[
+{t:"Direct / AI Mode Toggle",e:"Switch seamlessly between Direct audio and AI interpretation (Direkt | KI) live on air.",r:"Мгновенное переключение между прямой речью и ИИ-переводом в эфире."},
+{t:"Live CC Subtitles",e:"Running-line subtitles translate speech in real time with speaker name and country flag.",r:"Бегущая строка субтитров переводит речь с именем и флагом говорящего."},
+{t:"Split-Screen + Live Chat",e:"Multi-participant LIVE video feeds, viewer counter, and interactive stream chat below.",r:"Раздельный видеоэкран участников, счётчик зрителей и чат трансляции."}
+],"08")},
+{en:"Omnichannel & Group Invites",ru:"5 каналов связи и приглашения",html:mk("07 • OMNICHANNEL","5 Ways to Connect & 1-Tap Group Invites","5 форматов связи из профиля и приглашения в конференцию","g3",[
+{t:"5 Channels in 1 Card",e:"Private Encrypted Chat, HD Video Call, In-App Audio, Multi-User Conference, or GSM Call.",r:"Приватный чат, видео, аудио, конференция и мобильный вызов из одной карточки."},
+{t:"Instant Group Invites",e:"Multi-select contacts with flags and 'Select All' to launch international meetings.",r:"Мультивыбор контактов с флагами и запуск международной встречи за секунды."},
+{t:"Agora RTC + Lock-Screen",e:"Low-latency Agora engine upgraded in Stage 1 to native FCM / CallKit lock-screen ringing.",r:"Движок Agora + нативные входящие звонки поверх заблокированного экрана."}
+],"09")},
+{en:"Global Communities",ru:"Открытые и приватные сообщества",html:mk("08 • COMMUNITIES","Open & Private Interest Groups Worldwide","Открытые и приватные тематические сообщества","g3",[
+{t:"High-Value Verticals",e:"Freelance & Business, Travel & Relocation, Crafts & Construction, Sports, Entertainment.",r:"Готовые хабы: бизнес, фриланс, релокация, строительство, спорт и досуг."},
+{t:"Open & Private Access",e:"Launch public global rooms or private invite-only business clubs in one tap.",r:"Открытые глобальные каналы и закрытые бизнес-клубы по приглашению."},
+{t:"Auto-Moderation",e:"Built-in community rules and automated anti-spam keep discussions brand-safe.",r:"Встроенные правила и автоблокировка спама для чистой среды."}
+],"10")},
+{en:"Global Talents & CV Form",ru:"Биржа талантов и карточка CV",html:mk("09 • TALENT NETWORK","Global Talents Directory & Structured CV","Международный каталог специалистов и карточки CV","g3",[
+{t:"Talent Directory",e:"Browse verified specialists by country flag and role — LinkedIn inside a messenger.",r:"Каталог специалистов с флагами стран и специализацией внутри мессенджера."},
+{t:"Complete CV Card",e:"Displays location, business phone, languages, business email, education, and bio.",r:"Готовая форма резюме: страна, контакты, языки, почта, образование и опыт."},
+{t:"1-Tap B2B Hiring",e:"Recruiters contact candidates via Chat, SMS, or Email — unlocking B2B SaaS revenue.",r:"Связь с кандидатом в 1 клик (Chat / SMS / Email) — основа B2B-монетизации."}
+],"11")},
+{en:"Global Search & In-App Email",ru:"Глобальный поиск и встроенная почта",html:mk("10 • SEARCH & EMAIL","Smart Discovery & Native Business Email","Умный поиск по миру и отправка E-Mail внутри приложения","g3",[
+{t:"Global Smart Search",e:"Filter by profession, country, and language — plus Exchange Rates, News & Web.",r:"Поиск по профессиям, странам и языкам плюс курсы валют и новости."},
+{t:"In-App Email Composer",e:"Send formal emails with subject, attachments, and emojis without leaving the app.",r:"Отправка деловых писем с вложениями прямо из Hello Friends."},
+{t:"Branded Mailboxes",e:"Pairs directly with @hellofriends.chat mailboxes for freelancers and teams.",r:"Связка с фирменными почтовыми адресами @hellofriends.chat."}
+],"12")},
+{en:"Social Hub & Monetization Suite",ru:"Виральный рост, кошелёк и Email Store",html:mk("11 • VIRAL & WALLET","Social Hub & Built-In Monetization Suite","Центр соцсетей и готовые модули монетизации","g3",[
+{t:"Low-CAC Viral Loop",e:"10 major social networks + 1-tap 'Invite via WhatsApp' for organic user growth.",r:"10 соцсетей и кнопка «Пригласить через WhatsApp» для органического роста."},
+{t:"Built-In Wallet",e:"Ready financial hub in Settings for Pro subscriptions and AI voice translation minutes.",r:"Встроенный кошелёк для подписок, минут ИИ-перевода и расчётов."},
+{t:"Email Store",e:"Direct sales of branded @hellofriends.chat addresses for professionals and companies.",r:"Магазин красивых и корпоративных адресов @hellofriends.chat."}
+],"13")},
+{en:"Business Model (4 Streams)",ru:"Бизнес-модель (B2C + B2B)",html:mk("12 • BUSINESS MODEL","4 Diversified B2C & B2B Revenue Streams","4 устойчивых источника дохода","g2",[
+{t:"01 • AI Voice & Pro ($6–$15/mo)",e:"Freemium chat drives growth; Pro unlocks unlimited AI Voice Calls and all world languages.",r:"Базовый чат бесплатен; Pro-подписка открывает безлимитные ИИ-звонки и все языки."},
+{t:"02 • Email Store & Identity",e:"High-margin purchases of @hellofriends.chat mailboxes and verified business badges.",r:"Продажа премиум-почты @hellofriends.chat и верификации компаний."},
+{t:"03 • B2B Recruiting & Talents",e:"Employers pay for cross-border CV search, promoted listings, and AI-translated interviews.",r:"Оплата от компаний за поиск кадров, продвижение CV и ИИ-интервью."},
+{t:"04 • Wallet & Sponsorships",e:"Transaction fees in Wallet plus native partner sponsorships inside high-intent communities.",r:"Комиссии кошелька и нативные интеграции партнёров в сообществах."}
+],"14")},
+{en:"Tech Stack & 4-Week Launch",ru:"Elixir/DigitalOcean и план запуска",html:mk("13 • TECH & LAUNCH","WhatsApp-Grade Backend & 4-Week Release","Архитектура уровня WhatsApp и релиз за 1 месяц","g4",[
+{t:"Week 1 • Backend",e:"Elixir / Phoenix + Postgres on DigitalOcean ($12–$44/mo).",r:"Перенос ядра на Elixir и DigitalOcean."},
+{t:"Week 2 • Native App",e:"Capacitor Android APK + iOS prep with chats, Live, 13+ langs.",r:"Нативная сборка приложения со всеми модулями."},
+{t:"Week 3 • VoIP Push",e:"FCM High-Priority & CallKit lock-screen incoming calls.",r:"Входящие звонки поверх заблокированного экрана."},
+{t:"Week 4 • Release",e:"E2E encryption, load testing & Google Play store launch.",r:"Сквозное шифрование, тесты и выход в Google Play."}
+],"15")},
+{en:"Investment Stages ($25K → $250K)",ru:"Этапы инвестиций и сроки",html:mk("14 • INVESTMENT STAGES","Staged Funding: $25K Launch → $250K Scale","Поэтапное финансирование: от старта до 1 млн+ пользователей","g3",[
+{kpi:"$25,000",t:"Stage 1 • 1 Month",e:"Elixir migration, Google Play release, lock-screen VoIP, E2E & first 5K–15K users.",r:"Релиз в сторе за 4 недели и первые 5–15 тыс. пользователей."},
+{kpi:"$75,000",col:"var(--cyan)",t:"Stage 2 • Months 2–4",e:"ALL world languages (50–100+), iOS App Store, Wallet, Email Store & 50K–100K+ users.",r:"Все языки мира, iOS, запуск монетизации и рост до 100 тыс.+."},
+{kpi:"$150,000",col:"var(--gold)",t:"Stage 3 • Months 5–12",e:"Multi-region cloud, 3–5× AI cost cut, EU/CIS/MENA marketing & 500K–1M+ users.",r:"Мультирегион, оптимизация ИИ и масштаб до 1 млн+ пользователей."}
+],"16")},
+{en:"Month-1 Traction (5K–15K Users)",ru:"Приток первых пользователей",html:mk("15 • TRACTION PLAN","5,000 – 15,000 Users in Month 1","Как мы приведём 5 000 – 15 000 пользователей в 1-й месяц","g3",[
+{kpi:"5K – 8K",t:"01 • Paid Ads",e:"Instagram, TikTok, Telegram & Google App Campaigns ($7K–$10K, CPI $0.8–$1.5).",r:"Таргет на экспатов, фрилансеров и международный бизнес."},
+{kpi:"2K – 4K",col:"var(--cyan)",t:"02 • Viral Loop ($0 CAC)",e:"1-tap WhatsApp Invites from Social Hub as users invite foreign contacts.",r:"Органические приглашения друзей и партнёров через WhatsApp."},
+{kpi:"1.5K – 3K",col:"var(--gold)",t:"03 • Reels & Communities",e:"Live demos of AI-translated calls & Live Rooms in expat & language groups.",r:"Живые видео-демо ИИ-звонков в сообществах по релокации."}
+],"17")},
+{en:"Join Stage 1 or Full Production",ru:"Партнёрство и контакты",html:`<div class="top-line"></div><div class="pad" style="align-items:center;justify-content:center;text-align:center"><div class="logo" style="width:66px;height:66px;font-size:26px;margin-bottom:16px">HF</div><div class="h1" style="font-size:42px">Join Stage 1 ($25K) or Full Production ($250K)</div><div class="sub" style="max-width:920px">Войдите в Этап 1 ($25K / 1 мес.) для проверки релиза и первых 5–15 тыс. пользователей — или в полный цикл масштабирования на весь мир.</div><div class="grid g3" style="width:100%;max-width:1060px;text-align:left;flex:0"><div class="card"><div class="kpi">40%</div><h3>Product & Release</h3><p>Elixir, Android/iOS, VoIP & E2E.</p></div><div class="card"><div class="kpi" style="color:var(--cyan)">35%</div><h3>Growth</h3><p>5K–15K M1 → 1M+ Global Users.</p></div><div class="card"><div class="kpi" style="color:var(--gold)">25%</div><h3>All Languages & AI</h3><p>Neural voices & multi-region cloud.</p></div></div><div class="cta">info@hellofriends.chat &nbsp;•&nbsp; https://hellofriends.chat</div></div>${foot("18")}`}
+];
 
-  /* Book Stage */
-  .stage-wrap {
-    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
-    padding: 12px 18px 8px; position: relative; perspective: 2200px;
-  }
-  .book-shell {
-    position: relative;
-    width: min(100%, calc((100dvh - 116px) * 16 / 9));
-    aspect-ratio: 16 / 9; max-width: 1280px; border-radius: 14px;
-    box-shadow: 0 26px 70px rgba(0,0,0,0.75), 0 0 0 1px rgba(0,229,176,0.26), 0 0 42px rgba(0,168,132,0.14);
-    background: #091117; transform-style: preserve-3d;
-  }
-  .book-shell::before, .book-shell::after {
-    content: ""; position: absolute; top: 6px; bottom: 6px; border-radius: 0 10px 10px 0; pointer-events: none; z-index: -1;
-  }
-  .book-shell::before { right: -5px; width: 10px; background: linear-gradient(180deg,#163038,#0e2128); border: 1px solid rgba(0,229,176,0.18); }
-  .book-shell::after { right: -10px; top: 12px; bottom: 12px; width: 10px; background: linear-gradient(180deg,#10242b,#0a171c); border: 1px solid rgba(0,229,176,0.10); }
+const SP=[6000,9000,4500];let si=0,dur=SP[0],cur=0,play=true,anim=false,el=0,lt=null,tt=null;
+const vp=document.getElementById('vp'),l1=document.getElementById('l1'),l2=document.getElementById('l2'),i1=document.getElementById('i1'),i2=document.getElementById('i2'),fill=document.getElementById('fill'),pBtn=document.getElementById('pBtn'),sBtn=document.getElementById('sBtn'),toast=document.getElementById('toast'),cnt=document.getElementById('cnt'),mEn=document.getElementById('mEn'),mRu=document.getElementById('mRu'),drw=document.getElementById('drw'),dgrid=document.getElementById('dgrid');
 
-  .book-viewport {
-    position: relative; width: 100%; height: 100%; border-radius: 14px;
-    overflow: hidden; background: #091117; transform-style: preserve-3d; cursor: pointer;
-  }
-  .spine-sheen {
-    position: absolute; top: 0; bottom: 0; left: 0; width: 22px; z-index: 8; pointer-events: none;
-    background: linear-gradient(90deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.06) 35%, rgba(0,0,0,0) 100%);
-  }
-  .page-layer {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    backface-visibility: hidden; -webkit-backface-visibility: hidden;
-    transform-style: preserve-3d; will-change: transform, opacity; overflow: hidden;
-  }
-  .slide-inner {
-    width: 1280px; height: 720px; transform: scale(var(--s)); transform-origin: top left;
-    position: relative; overflow: hidden;
-    background: radial-gradient(circle at 82% 16%, rgba(0,168,132,0.17) 0%, rgba(9,17,23,0) 45%),
-                radial-gradient(circle at 15% 88%, rgba(14,165,233,0.11) 0%, rgba(9,17,23,0) 42%),
-                #091117;
-  }
-  .page-layer .glaze { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .58s ease; z-index: 9; }
-  .turn-next-out { transform-origin: left center; z-index: 5; animation: turnNextOut .62s cubic-bezier(.38,.04,.22,1) forwards; }
-  .turn-next-out .glaze { background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.62) 85%, rgba(0,229,176,0.18) 100%); opacity: 1; }
-  .turn-next-in  { z-index: 3; animation: revealUnder .62s cubic-bezier(.25,.8,.25,1) forwards; }
-  .turn-prev-in  { transform-origin: left center; z-index: 5; animation: turnPrevIn .62s cubic-bezier(.22,.9,.32,1) forwards; }
-  .turn-prev-out { z-index: 3; animation: coverUnder .62s ease forwards; }
-  @keyframes turnNextOut { 0%{transform:rotateY(0);filter:brightness(1)} 45%{filter:brightness(.84)} 100%{transform:rotateY(-102deg);filter:brightness(.45);opacity:0} }
-  @keyframes revealUnder { 0%{transform:scale(.985);filter:brightness(.68)} 100%{transform:scale(1);filter:brightness(1)} }
-  @keyframes turnPrevIn  { 0%{transform:rotateY(-102deg);filter:brightness(.5);opacity:.2} 60%{filter:brightness(.92);opacity:1} 100%{transform:rotateY(0);filter:brightness(1);opacity:1} }
-  @keyframes coverUnder  { 0%{filter:brightness(1)} 100%{filter:brightness(.65)} }
+function fit(){document.documentElement.style.setProperty('--s',((vp.clientWidth||1280)/1280).toFixed(5))}
+addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,120));
+function showT(m){toast.textContent=m;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('show'),850)}
+function ui(){const s=SLIDES[cur],n=String(cur+1).padStart(2,'0');cnt.textContent=n+' / 18';mEn.textContent=n+' • '+s.en;mRu.textContent=s.ru;document.querySelectorAll('.ditem').forEach((d,k)=>d.classList.toggle('act',k===cur))}
+function go(idx,dir){
+  const nx=(idx+SLIDES.length)%SLIDES.length;if(nx===cur||anim)return;
+  const d=dir||(nx>cur?1:-1),pr=cur;cur=nx;anim=true;el=0;fill.style.width='0%';ui();
+  if(d>0){i1.innerHTML=SLIDES[cur].html;l1.className='layer nxt-in';i2.innerHTML=SLIDES[pr].html;l2.style.display='block';l2.className='layer nxt-out'}
+  else{i1.innerHTML=SLIDES[pr].html;l1.className='layer prv-out';i2.innerHTML=SLIDES[cur].html;l2.style.display='block';l2.className='layer prv-in'}
+  setTimeout(()=>{i1.innerHTML=SLIDES[cur].html;l1.className='layer';l2.style.display='none';anim=false},560);
+}
+function step(d){go(cur+d,d)}
+function togglePlay(sil){play=!play;pBtn.textContent=play?'⏸ Стоп':'▶ Листать';pBtn.classList.toggle('on',play);if(play){lt=performance.now();if(!sil)showT('▶ Автолистание')}else if(!sil)showT('⏸ Пауза')}
+function cycleSpeed(){si=(si+1)%SP.length;dur=SP[si];sBtn.textContent=(dur/1000)+' сек';showT('⏱ '+sBtn.textContent)}
+function fs(){if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{})}
+function openD(){drw.classList.add('open')}
+function closeD(){drw.classList.remove('open')}
+function tick(ts){if(lt===null)lt=ts;const dt=ts-lt;lt=ts;if(play&&!anim&&!drw.classList.contains('open')){el+=dt;fill.style.width=Math.min(100,el/dur*100)+'%';if(el>=dur){el=0;step(1)}}requestAnimationFrame(tick)}
 
-  .auto-track { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.08); z-index: 12; pointer-events: none; }
-  .auto-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--mint)); box-shadow: 0 0 10px rgba(0,229,176,0.7); }
+let sx=0,sy=0,st=0,sw=false;
+vp.addEventListener('touchstart',e=>{if(e.touches.length===1){sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();sw=false}},{passive:true});
+vp.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){sw=true;step(dx<0?1:-1)}else if(Math.abs(dx)<15&&Date.now()-st<400){sw=true;togglePlay()}},{passive:true});
+vp.addEventListener('click',()=>{if(sw){sw=false;return}togglePlay()});
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key===' '){e.preventDefault();togglePlay()}});
 
-  .hud-toast {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(.9);
-    background: rgba(7,16,22,0.88); border: 1px solid rgba(0,229,176,0.6); color: var(--text);
-    padding: 12px 22px; border-radius: 999px; font-size: 15px; font-weight: 800;
-    display: flex; align-items: center; gap: 9px; backdrop-filter: blur(10px);
-    box-shadow: 0 12px 36px rgba(0,0,0,0.65); opacity: 0; pointer-events: none; z-index: 20;
-    transition: opacity .22s ease, transform .22s ease;
-  }
-  .hud-toast.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-  .dot-ind { width: 10px; height: 10px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); }
-  .hud-toast.paused .dot-ind { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
-
-  .nav-arrow {
-    position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 62px;
-    border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(7,16,22,0.58);
-    color: #fff; font-size: 22px; cursor: pointer; z-index: 15;
-    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); opacity: .55; transition: .2s;
-  }
-  .nav-arrow:hover { opacity: 1; border-color: var(--mint); color: var(--mint); background: rgba(0,168,132,0.25); }
-  .nav-arrow.prev { left: 10px; } .nav-arrow.next { right: 10px; }
-
-  /* Bottom Bar */
-  .bottombar {
-    height: 50px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    background: rgba(7,16,22,0.86); border-top: 1px solid rgba(255,255,255,0.06); backdrop-filter: blur(12px); z-index: 30; flex-shrink: 0;
-  }
-  .slide-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .slide-meta b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .slide-meta small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dots-wrap { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-  .dot { width: 7px; height: 7px; border-radius: 99px; background: rgba(148,163,184,0.35); cursor: pointer; transition: .24s; }
-  .dot.active { width: 22px; background: var(--mint); box-shadow: 0 0 8px rgba(0,229,176,0.65); }
-  .right-meta { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-  .counter { font-size: 12.5px; font-weight: 800; color: var(--mint); font-variant-numeric: tabular-nums; }
-  .hint-pill { font-size: 11px; color: var(--muted); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 4px 10px; border-radius: 999px; }
-
-  /* Quick-Jump Drawer */
-  .drawer-backdrop {
-    position: fixed; inset: 0; background: rgba(3,8,12,0.74); backdrop-filter: blur(6px); z-index: 50;
-    opacity: 0; pointer-events: none; transition: opacity .24s; display: flex; align-items: flex-end; justify-content: center;
-  }
-  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
-  .drawer {
-    width: 100%; max-width: 1120px; max-height: 76dvh; background: #0d1820;
-    border: 1px solid rgba(0,229,176,0.3); border-bottom: none; border-radius: 18px 18px 0 0;
-    padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 12px;
-    transform: translateY(24px); transition: transform .24s;
-  }
-  .drawer-backdrop.open .drawer { transform: translateY(0); }
-  .drawer-head { display: flex; align-items: center; justify-content: space-between; }
-  .drawer-head h3 { font-size: 14px; color: var(--mint); font-weight: 800; }
-  .thumb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; overflow-y: auto; padding-right: 4px; }
-  .thumb-item {
-    background: #12202a; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px;
-    cursor: pointer; transition: .18s; display: flex; align-items: center; gap: 10px;
-  }
-  .thumb-item:hover { border-color: var(--mint); transform: translateY(-2px); }
-  .thumb-item.active { border: 2px solid var(--mint); background: rgba(0,229,176,0.1); }
-  .thumb-num { width: 30px; height: 30px; border-radius: 8px; background: rgba(0,229,176,0.16); color: var(--mint); font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .thumb-cap { min-width: 0; }
-  .thumb-cap b { display: block; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .thumb-cap span { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* ===== SLIDE DESIGN SYSTEM (1280x720) ===== */
-  .s-topbar { position: absolute; top: 0; left: 0; right: 0; height: 5px; background: linear-gradient(90deg, var(--teal), var(--mint), var(--cyan)); }
-  .s-pad { padding: 40px 56px 46px; height: 100%; display: flex; flex-direction: column; }
-  .s-kicker { font-size: 13px; font-weight: 800; letter-spacing: .12em; color: var(--mint); text-transform: uppercase; margin-bottom: 8px; }
-  .s-h1 { font-size: 36px; font-weight: 900; color: #fff; line-height: 1.14; }
-  .s-sub { font-size: 18px; color: #b8c9d8; margin-top: 4px; margin-bottom: 22px; font-weight: 500; }
-  .s-footer {
-    position: absolute; bottom: 16px; left: 56px; right: 56px;
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 12.5px; color: #7e95a8; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 10px;
-  }
-  .s-footer .f-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #9fb4c4; }
-  .s-footer .f-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--teal); color: #051511; font-weight: 900; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
-  .s-footer .f-pg { font-weight: 800; color: var(--mint); }
-
-  /* Slide 1: Animated Globe Welcome Cover */
-  .cover-wrap {
-    width: 100%; height: 100%; position: relative; display: flex; flex-direction: column;
-    align-items: center; justify-content: space-between; padding: 54px 64px 44px; text-align: center;
-    background: radial-gradient(circle at 50% 52%, #0e3a42 0%, #091d28 48%, #061018 100%);
-  }
-  .cover-grid {
-    position: absolute; inset: 0; opacity: .22; pointer-events: none;
-    background-image: linear-gradient(rgba(0,229,176,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,176,0.18) 1px, transparent 1px);
-    background-size: 80px 80px;
-  }
-  .cover-waves { position: absolute; inset: 0; pointer-events: none; opacity: .55; }
-  .c-kicker { font-size: 24px; font-weight: 800; letter-spacing: .16em; color: #cdf6ec; text-shadow: 0 0 24px rgba(0,229,176,0.5); z-index: 2; }
-  .c-hero { font-size: 66px; font-weight: 900; letter-spacing: .24em; color: #fff; text-shadow: 0 0 32px rgba(0,229,176,0.45); margin-top: 6px; z-index: 2; }
-  .c-rule { width: 520px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, transparent, var(--mint), transparent); margin: 12px auto 0; z-index: 2; }
-  .globe-box { position: relative; width: 280px; height: 280px; display: flex; align-items: center; justify-content: center; z-index: 2; }
-  .globe-halo {
-    position: absolute; inset: -24px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(0,229,176,0.42) 35%, rgba(56,189,248,0.18) 60%, transparent 74%);
-    animation: pulseHalo 4.5s ease-in-out infinite;
-  }
-  .globe-sphere {
-    width: 266px; height: 266px; border-radius: 50%; position: relative; overflow: hidden;
-    background: radial-gradient(circle at 34% 30%, #38e8d8 0%, #0ea5a4 28%, #0c576e 64%, #062133 100%);
-    box-shadow: inset -26px -24px 48px rgba(2,12,22,0.85), inset 10px 10px 26px rgba(180,255,240,0.45), 0 0 42px rgba(0,229,176,0.55);
-  }
-  .globe-map {
-    position: absolute; top: 0; left: 0; width: 532px; height: 266px; opacity: .82;
-    animation: spinEarth 16s linear infinite;
-  }
-  .globe-ring {
-    position: absolute; width: 340px; height: 96px; border: 1.5px solid rgba(0,229,176,0.38);
-    border-radius: 50%; transform: rotate(-16deg); pointer-events: none;
-  }
-  .c-tag { font-size: 33px; font-weight: 900; letter-spacing: .06em; color: var(--mint); text-shadow: 0 0 22px rgba(0,229,176,0.35); z-index: 2; }
-  .c-tag-ru { font-size: 16px; color: #d1e2ee; letter-spacing: .08em; margin-top: 6px; z-index: 2; }
-  .c-dom { font-size: 14px; font-weight: 800; color: #8cb2c4; margin-top: 8px; z-index: 2; }
-  @keyframes spinEarth { from{transform:translateX(0)} to{transform:translateX(-266px)} }
-  @keyframes pulseHalo { 0%,100%{transform:scale(1);opacity:.85} 50%{transform:scale(1.07);opacity:1} }
-
-  /* Reusable Grid & Cards */
-  .split { display: flex; gap: 36px; flex: 1; min-height: 0; align-items: center; }
-  .col-text { flex: 1; display: flex; flex-direction: column; gap: 14px; }
-  .col-phones { display: flex; gap: 20px; align-items: center; justify-content: center; flex-shrink: 0; }
-  .card {
-    background: linear-gradient(180deg, rgba(20,37,48,0.94), rgba(14,26,34,0.94));
-    border: 1px solid rgba(0,229,176,0.2); border-radius: 14px; padding: 16px 20px;
-  }
-  .card h3 { font-size: 17px; font-weight: 800; color: var(--mint); margin-bottom: 5px; }
-  .card p { font-size: 13.5px; color: #e2ecf5; line-height: 1.42; }
-  .card .ru { font-size: 13px; color: #9ab0c4; margin-top: 5px; line-height: 1.4; }
-  .card.warn { border-color: rgba(248,113,113,0.32); }
-  .card.warn h3 { color: #fca5a5; }
-  .badge-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
-  .pill {
-    padding: 9px 14px; border-radius: 12px; background: rgba(0,229,176,0.1);
-    border: 1px solid rgba(0,229,176,0.34); font-size: 13px; font-weight: 800; color: #fff;
-  }
-  .pill span { display: block; font-size: 11.5px; font-weight: 500; color: var(--mint); margin-top: 2px; }
-
-  /* Phone UI Mockup Shell */
-  .phone {
-    width: 244px; height: 470px; border-radius: 28px; background: #0b141a;
-    border: 3px solid #1f3942; box-shadow: 0 20px 44px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,229,176,0.24);
-    display: flex; flex-direction: column; overflow: hidden; position: relative;
-  }
-  .phone.big { width: 282px; height: 506px; }
-  .ph-head {
-    height: 40px; padding: 0 12px; background: #102027; border-bottom: 1px solid rgba(255,255,255,0.06);
-    display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--mint);
-  }
-  .ph-body { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; font-size: 11px; }
-  .ph-nav {
-    height: 38px; background: #0e1a21; border-top: 1px solid rgba(255,255,255,0.07);
-    display: flex; align-items: center; justify-content: space-around; font-size: 9px; color: #7e97a8;
-  }
-  .ph-nav b { color: var(--mint); }
-  .ph-cap { text-align: center; font-size: 12px; font-weight: 700; color: #b9cedd; margin-top: 8px; }
-  .ph-cap small { display: block; font-weight: 500; color: var(--mint); font-size: 11px; }
-
-  /* Mini UI widgets inside phone mockups */
-  .cc-bar { background: rgba(0,168,132,0.18); border: 1px solid rgba(0,229,176,0.35); border-radius: 8px; padding: 5px 8px; font-size: 10px; color: #d9fff5; white-space: nowrap; overflow: hidden; }
-  .bub { padding: 6px 9px; border-radius: 10px; background: #1a2c36; color: #e8f1f8; font-size: 10.5px; align-self: flex-start; max-width: 92%; }
-  .bub.me { background: #006c55; align-self: flex-end; color: #fff; }
-  .mic-bar { margin-top: auto; background: rgba(239,68,68,0.18); border: 1px solid #ef4444; border-radius: 99px; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; }
-  .btn-g { background: linear-gradient(135deg, var(--teal), var(--mint)); color: #041511; font-weight: 800; text-align: center; padding: 8px; border-radius: 10px; font-size: 11px; }
-  .btn-d { background: #162630; border: 1px solid rgba(255,255,255,0.1); color: #dce8f2; font-weight: 700; text-align: center; padding: 7px; border-radius: 10px; font-size: 10.5px; }
-  .inp { background: #12212b; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 7px 9px; color: #cbd5e1; font-size: 10.5px; }
-  .row-item { background: #13232e; border: 1px solid rgba(255,255,255,0.07); border-radius: 9px; padding: 7px 9px; display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  .kpi { font-size: 30px; font-weight: 900; color: var(--mint); line-height: 1.1; }
-  .tag-sm { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: rgba(0,229,176,0.16); color: var(--mint); margin-bottom: 8px; }
-
-  @media (max-width: 768px) {
-    .brand-title span, .hint-pill, .dots-wrap { display: none; }
-    .stage-wrap { padding: 8px 10px; }
-    .nav-arrow { width: 34px; height: 48px; font-size: 18px; opacity: .42; }
-    .topbar { height: 46px; padding: 0 10px; }
-    .bottombar { height: 46px; padding: 0 12px; }
-    .book-shell { width: min(100%, calc((100dvh - 104px) * 16 / 9)); }
-    .book-shell::before, .
+dgrid.innerHTML=SLIDES.map((s,k)=>`<div class="ditem ${k===0?'act':''}" onclick="closeD();go(${k})"><b>${String(k+1).padStart(2,'0')} • ${s.en}</b><small>${s.ru}</small></div>`).join('');
+i1.innerHTML=SLIDES[0].html;ui();fit();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
