@@ -1341,48 +1341,24 @@ if (window.OneSignalDeferred) {
         };
 
         window.showToast = function(name, info, photoUrl, phoneStr) {
+    if (window._suppressNextToast) return;
     const toast = document.getElementById('toast-notification'); if (!toast) return;
 
-    const isSplashVisible = () => {
-        const splash = document.getElementById('empty-state-screen');
-        if (!splash) return false;
+    const splash = document.getElementById('empty-state-screen');
+    if (splash) {
         const st = window.getComputedStyle(splash);
-        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) {
-            return false;
+        if (st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity) >= 0.05) {
+            const r = splash.getBoundingClientRect();
+            if (r.width >= 100 && r.height >= 100) {
+                const cx = Math.min(window.innerWidth - 10, Math.max(10, r.left + r.width / 2));
+                const cy = Math.min(window.innerHeight - 10, Math.max(10, r.top + r.height / 2));
+                const prevPE = toast.style.pointerEvents;
+                toast.style.pointerEvents = 'none';
+                const hit = document.elementFromPoint(cx, cy);
+                toast.style.pointerEvents = prevPE;
+                if (hit && (hit === splash || splash.contains(hit))) return;
+            }
         }
-        const r = splash.getBoundingClientRect();
-        if (r.width < 100 || r.height < 100) return false;
-
-        const cx = Math.min(window.innerWidth - 10, Math.max(10, r.left + r.width / 2));
-        const cy = Math.min(window.innerHeight - 10, Math.max(10, r.top + r.height / 2));
-        const prevToastPE = toast.style.pointerEvents;
-        const prevSplashPE = splash.style.pointerEvents;
-        toast.style.pointerEvents = 'none';
-        if (st.pointerEvents === 'none') splash.style.pointerEvents = 'auto';
-        const hit = document.elementFromPoint(cx, cy);
-        toast.style.pointerEvents = prevToastPE;
-        splash.style.pointerEvents = prevSplashPE;
-
-        return !!(hit && (hit === splash || splash.contains(hit)));
-    };
-
-    if (isSplashVisible()) {
-        toast.style.transition = 'none';
-        toast.style.opacity = '0';
-        toast.style.top = '-100px';
-        window._pendingToastArgs = [name, info, photoUrl, phoneStr];
-        if (!window._pendingToastWatcher) {
-            window._pendingToastWatcher = setInterval(() => {
-                if (!isSplashVisible()) {
-                    clearInterval(window._pendingToastWatcher);
-                    window._pendingToastWatcher = null;
-                    const args = window._pendingToastArgs;
-                    window._pendingToastArgs = null;
-                    if (args) setTimeout(() => window.showToast.apply(null, args), 200);
-                }
-            }, 150);
-        }
-        return;
     }
 
     document.getElementById('toast-name').innerText = name || 'User';
@@ -2005,7 +1981,9 @@ window.applyTranslations();
                 if(rMic && !rMic.value) rMic.value = 'auto'; 
             };
             
+            window._suppressNextToast = true;
             if(window.switchChatRoom) window.switchChatRoom('global');
+            window._suppressNextToast = false;
             
             if (window.isGuest && !document.getElementById('security-lock').style.display) { 
                 setTimeout(() => { if(window.openMyProfile) window.openMyProfile(); }, 800); 
