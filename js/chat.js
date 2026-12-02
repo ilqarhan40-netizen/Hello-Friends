@@ -1,6 +1,12 @@
 // ==========================================
 // 1. БАЗОВЫЙ ЯЗЫК ПРИЛОЖЕНИЯ И ПРОФИЛЯ (СТРОГО ПО ФЛАГУ И СТРАНЕ)
 // ==========================================
+window.HF_CHAT_LIMIT = 25; // Сколько последних сообщений грузить в комнате (экономия трафика)
+
+window._safeSmallPhotoUrl = function(url) {
+    return (typeof url === 'string' && url && !url.startsWith('data:') && url.length < 500) ? url : '';
+};
+
 window.getLangByFlag = function(flagCode, flagEmoji) {
     const codeMap = { 'ru':'ru', 'kz':'kk', 'az':'az', 'it':'it', 'de':'de', 'fr':'fr', 'jp':'ja', 'es':'es', 'cn':'zh', 'pt':'pt', 'gb':'en', 'us':'en', 'ae':'ar', 'tr':'tr' };
     const emojiMap = { '🇷🇺':'ru', '🇰🇿':'kk', '🇦🇿':'az', '🇮🇹':'it', '🇩🇪':'de', '🇫🇷':'fr', '🇯🇵':'ja', '🇪🇸':'es', '🇨🇳':'zh', '🇵🇹':'pt', '🇬🇧':'en', '🇺🇸':'en', '🇦🇪':'ar', '🇹🇷':'tr' };
@@ -133,9 +139,16 @@ window.initGlobalLiveLangSync = function() {
     }
     if (!window.globalLiveLangListenerBound) {
         window.globalLiveLangListenerBound = true;
-        firebase.database().ref('global_active_langs').on('value', (snap) => {
-            window.globalLiveLangs = snap.val() || {};
-            window.globalLiveLangsLoaded = true;
+        window.globalLiveLangsLoaded = true;
+        const langRef = firebase.database().ref('global_active_langs');
+        langRef.on('child_added', (snap) => {
+            window.globalLiveLangs[snap.key] = snap.val();
+        });
+        langRef.on('child_changed', (snap) => {
+            window.globalLiveLangs[snap.key] = snap.val();
+        });
+        langRef.on('child_removed', (snap) => {
+            delete window.globalLiveLangs[snap.key];
         });
     }
     if (!window.currentRoomId || window.currentRoomId === 'global') {
@@ -150,20 +163,12 @@ window.buildGlobalMirrorPacket = async function(origText, senderLang, channel, s
     const cleanText = (origText || '').trim();
     if (!cleanText) return { mirrorFan: [], mirrorMarquee: '' };
 
-    if (!window.globalLiveLangsLoaded && typeof firebase !== 'undefined') {
-        try {
-            const snap = await firebase.database().ref('global_active_langs').once('value');
-            window.globalLiveLangs = snap.val() || {};
-            window.globalLiveLangsLoaded = true;
-        } catch (e) {}
-    }
-
     const targetUsers = [];
     const neededLangs = new Set();
 
     (window.participants || []).filter(part =>
         part && part.id !== 'ai' && String(part.id) !== String(senderId)
-    ).forEach(member => {
+    ).slice(0, 20).forEach(member => {
         const memberLiveAll = window.globalLiveLangs ? window.globalLiveLangs[String(member.id)] : null;
         const live = memberLiveAll ? memberLiveAll[channel] : null;
 
@@ -177,7 +182,7 @@ window.buildGlobalMirrorPacket = async function(origText, senderLang, channel, s
                 userId: String(member.id),
                 code: memberLang,
                 flag: memberFlag,
-                photo: member.photo || 'https://ui-avatars.com/api/?name=U'
+                photo: window._safeSmallPhotoUrl(member.photo)
             });
             if (memberLang !== senderLang) {
                 neededLangs.add(memberLang);
@@ -209,13 +214,14 @@ window.buildGlobalMirrorPacket = async function(origText, senderLang, channel, s
         const translatedText = (transCache[u.code] || cleanText).trim();
         if (translatedText.toLowerCase() === cleanText.toLowerCase()) return;
 
-        mirrorFan.push({
+        const entry = {
             userId: u.userId,
             code: u.code,
             flag: u.flag,
-            photo: u.photo,
             text: translatedText
-        });
+        };
+        if (u.photo) entry.photo = u.photo;
+        mirrorFan.push(entry);
 
         if (!marqueeAddedLangs.has(u.code)) {
             marqueeAddedLangs.add(u.code);
@@ -284,8 +290,17 @@ window.switchChatRoom = function(targetId) {
     if (typeof window.stopGlobalUnlimitedMic === 'function') window.stopGlobalUnlimitedMic(true);
     if (typeof window.stopPrivateUnlimitedMic === 'function') window.stopPrivateUnlimitedMic(true);
 
-    if (window.activeChatListener) { firebase.database().ref(window.currentRoomId).off("child_added", window.activeChatListener); }
-    if (window.currentRoomId) { firebase.database().ref(window.currentRoomId).off("child_added"); }
+    if (window.activeChatQuery && window.activeChatListener) {
+        window.activeChatQuery.off("child_added", window.activeChatListener);
+    } else if (window.activeChatListener && window.currentRoomId) {
+        firebase.database().ref(window.currentRoomId).off("child_added", window.activeChatListener);
+    }
+    if (window.currentRoomId) {
+        firebase.database().ref(window.currentRoomId).off("child_added");
+    }
+    window.activeChatQuery = null;
+    window.activeChatListener = null;
+
     const chatMessages = document.getElementById('chat-messages');
     if (chatMessages) chatMessages.innerHTML = '';
 
@@ -337,7 +352,9 @@ window.switchChatRoom = function(targetId) {
     window.updateRoomMarquee();
     window.renderSidebar();
 
-    window.activeChatListener = firebase.database().ref(window.currentRoomId).on("child_added", window.handleNewMessage);
+    window.activeChatQuery = firebase.database().ref(window.currentRoomId).limitToLast(window.HF_CHAT_LIMIT || 25);
+    window.activeChatListener = window.activeChatQuery.on("child_added", window.handleNewMessage);
+
     if (typeof window.syncMicLangUI === 'function') window.syncMicLangUI();
     if (typeof window.updateChatMicMenuButtons === 'function') window.updateChatMicMenuButtons();
 };
@@ -377,7 +394,7 @@ window.sendFirebaseMsg = async function() {
 
     let safeId = (window.myProfileInfo && window.myProfileInfo.id) ? window.myProfileInfo.id : 'guest';
     let safeName = window.myUsername || 'User';
-    let safePhoto = (window.myProfileInfo && window.myProfileInfo.photo) ? window.myProfileInfo.photo : 'https://ui-avatars.com/api/?name=U';
+    let safePhoto = window._safeSmallPhotoUrl(window.myProfileInfo && window.myProfileInfo.photo);
     let activeFlag = (window.myProfileInfo && window.myProfileInfo.flag) ? window.myProfileInfo.flag : '🌐';
     let activeFlagCode = (window.myProfileInfo && window.myProfileInfo.flagCode) ? window.myProfileInfo.flagCode : 'un';
 
@@ -424,18 +441,19 @@ window.sendFirebaseMsg = async function() {
 
     if (targetDbRoom === 'private_ai_bot') {
         window.isGeminiWaiting = true;
-        const GEMINI_API_KEY = "AIzaSyB51d72XWcV5AGgLVM1UOg61eCYir78PkY";
+        const GEMINI_API_KEY = window.HF_GEMINI_KEY || "AIzaSyB51d72XWcV5AGgLVM1UOg61eCYir78PkY";
         fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ contents: [{ parts: [{ text: "Reply in the exact same language: " + rawText }] }] })
         }).then(res => res.json()).then(data => {
-            let replyText = data.candidates[0].content.parts[0].text;
+            let replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!replyText) return;
             firebase.database().ref(targetDbRoom).push({
                 name: "AI Assistant", text: replyText, sessionId: "ai-bot-session",
                 timestamp: firebase.database.ServerValue.TIMESTAMP, userId: 'ai',
                 langCode: 'en', flag: '🤖', photo: 'https://ui-avatars.com/api/?name=AI&background=6b21a8&color=fff'
             });
-        }).finally(() => { setTimeout(() => { window.isGeminiWaiting = false; }, 2000); });
+        }).catch(() => {}).finally(() => { setTimeout(() => { window.isGeminiWaiting = false; }, 2000); });
     }
 };
 
@@ -471,7 +489,7 @@ window.handleNewMessage = function(snapshot) {
         ? window.myProfileInfo
         : (isAI
             ? { id: 'ai', name: 'AI Assistant', photo: 'https://ui-avatars.com/api/?name=AI&background=6b21a8&color=fff', flag: '🤖' }
-            : (window.participants.find(part => String(part.id) === String(data.userId)) || { id: data.userId, photo: data.photo || 'https://ui-avatars.com/api/?name=U', langCode: data.langCode || 'en', flag: data.flag || '🌐' }));
+            : ((window.participants || []).find(part => part && String(part.id) === String(data.userId)) || { id: data.userId, photo: data.photo || 'https://ui-avatars.com/api/?name=U', langCode: data.langCode || 'en', flag: data.flag || '🌐' }));
 
     let isAppActiveAndInChat = (document.visibilityState === 'visible' && (window.currentIndex === 0 || window.currentIndex === undefined));
     let senderDisplayName = isMe ? window.myUsername : (data.name || 'User').split(' ')[0];
@@ -482,7 +500,7 @@ window.handleNewMessage = function(snapshot) {
     const myFanEntry = (!isMe && myId) ? fanList.find(item => String(item.userId) === myId) : null;
 
     if (!isMe && !isHistory && !isAI) {
-        if (data.isTransfer) { window.sndCash.play().catch(e => {}); } else { window.sndMsg.play().catch(e => {}); }
+        if (data.isTransfer) { window.sndCash?.play().catch(() => {}); } else { window.sndMsg?.play().catch(() => {}); }
         let textPreview = myFanEntry ? myFanEntry.text : data.text;
         if (data.mediaUrl) textPreview = data.mediaType === 'video' ? "📹 Video" : "🖼️ Photo";
         if (data.isLocation) textPreview = "📍 Shared Location";
@@ -497,7 +515,8 @@ window.handleNewMessage = function(snapshot) {
     let displayFlag = data.flag || (isMe ? (window.myProfileInfo.flag || '🌐') : (p.flag || '🌐'));
 
     let avatarClick = isMe ? `window.openPersonalLangModal()` : `window.openAvatarModal('${p.id}')`;
-    let avatarHtml = `<div class="relative shrink-0 self-end cursor-pointer hover:scale-105 transition" onclick="${avatarClick}"><img src="${isAI ? 'https://ui-avatars.com/api/?name=AI&background=6b21a8&color=fff' : p.photo}" class="w-8 h-8 rounded-full object-cover border border-[#2a3942] shadow-md"><span class="absolute -bottom-1 -right-1 text-[10px] bg-[#111b21] rounded-full px-[3px] shadow border border-[#2a3942] leading-none">${isAI ? '🤖' : displayFlag}</span></div>`;
+    let avatarSrc = isAI ? 'https://ui-avatars.com/api/?name=AI&background=6b21a8&color=fff' : (p.photo || 'https://ui-avatars.com/api/?name=U');
+    let avatarHtml = `<div class="relative shrink-0 self-end cursor-pointer hover:scale-105 transition" onclick="${avatarClick}"><img src="${avatarSrc}" class="w-8 h-8 rounded-full object-cover border border-[#2a3942] shadow-md"><span class="absolute -bottom-1 -right-1 text-[10px] bg-[#111b21] rounded-full px-[3px] shadow border border-[#2a3942] leading-none">${isAI ? '🤖' : displayFlag}</span></div>`;
 
     let bubbleContent = `<div class="text-[#e9edef]">${baseText}</div>`;
     let bubbleClasses = `chat-bubble`;
@@ -534,7 +553,9 @@ window.handleNewMessage = function(snapshot) {
         const radiusClass = isMe ? 'rounded-tr-sm' : 'rounded-tl-sm';
 
         fanList.forEach(u => {
-            transContainer.innerHTML += `<div class="flex items-end gap-2 opacity-95 max-w-[85%] ${rowClass}"><div class="relative shrink-0"><img src="${u.photo || 'https://ui-avatars.com/api/?name=U'}" class="w-6 h-6 rounded-full object-cover border border-[#00a884]"><span class="absolute -bottom-1 -right-1 text-[8px] bg-[#111b21] rounded-full px-[2px] leading-none">${u.flag || '🌐'}</span></div><div class="bg-[#202c33] border border-[#2a3942] rounded-2xl ${radiusClass} px-3 py-1.5 text-[0.8rem] text-yellow-400 font-bold shadow-sm">${u.text}</div></div>`;
+            const part = (window.participants || []).find(item => item && String(item.id) === String(u.userId));
+            const fanPhoto = (part && part.photo) || u.photo || 'https://ui-avatars.com/api/?name=U';
+            transContainer.innerHTML += `<div class="flex items-end gap-2 opacity-95 max-w-[85%] ${rowClass}"><div class="relative shrink-0"><img src="${fanPhoto}" class="w-6 h-6 rounded-full object-cover border border-[#00a884]"><span class="absolute -bottom-1 -right-1 text-[8px] bg-[#111b21] rounded-full px-[2px] leading-none">${u.flag || '🌐'}</span></div><div class="bg-[#202c33] border border-[#2a3942] rounded-2xl ${radiusClass} px-3 py-1.5 text-[0.8rem] text-yellow-400 font-bold shadow-sm">${u.text}</div></div>`;
         });
         messageGroup.appendChild(transContainer);
     }
@@ -555,192 +576,25 @@ window.handleNewMessage = function(snapshot) {
 };
 
 // ==========================================
-// 4. АРХИВ, ПОЧТА И ТРЕШ
+// 4. КОРЗИНА И ОЧИСТКА ЧАТА (ПОЧТА И АРХИВ — В archive.js И email.js)
 // ==========================================
-window.switchArchiveTab = function(tab) {
-    const title = document.getElementById('archive-section-title');
-    const readerView = document.getElementById('email-reader-view');
-    const listView = document.getElementById('email-list-view');
-    if (readerView) { readerView.classList.add('hidden'); readerView.classList.remove('flex'); }
-    if (listView) listView.classList.remove('hidden');
-
-    if (tab === 'mail') {
-        if (title) title.innerText = "Corporate Mailbox";
-        window.renderEmailArchive();
-    } else {
-        if (title) title.innerText = "Saved Backups";
-        const archiveList = document.getElementById('archive-list');
-        if (archiveList) archiveList.innerHTML = '<p class="text-center text-sm text-[#8696a0] mt-4">Repository is empty.</p>';
-    }
-};
-
-window.renderEmailArchive = function() {
-    const list = document.getElementById('archive-list');
-    if (!list) return;
-    window.mailArchiveDB = window.mailArchiveDB || [];
-    if (window.mailArchiveDB.length === 0) {
-        list.innerHTML = '<p class="text-center text-sm text-[#8696a0] mt-4">Mailbox is empty.</p>';
-        return;
-    }
-    list.innerHTML = '';
-    window.mailArchiveDB.forEach(mail => {
-        let unreadDot = mail.unread ? `<div class="w-2.5 h-2.5 bg-blue-500 rounded-full shadow-[0_0_8px_rgba(59,130,246,0.6)] shrink-0"></div>` : ``;
-        let bgClass = mail.unread ? 'bg-[#202c33] border-[#3b82f6]/30' : 'bg-[#111b21] border-[#2a3942] opacity-80';
-        let textBold = mail.unread ? 'text-white font-bold' : 'text-[#e9edef]';
-        let safeSubject = (mail.subject || 'No Subject').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-
-        let item = document.createElement('div');
-        item.id = mail.id;
-        item.className = `flex items-center justify-between p-3 rounded-xl border hover:border-blue-400 transition shadow-sm ${bgClass} mb-2 relative`;
-        item.innerHTML = `
-            <div class="flex items-center gap-3 flex-1 overflow-hidden cursor-pointer" onclick="window.viewSpecificEmail('${mail.id}')">
-                <div class="w-10 h-10 shrink-0 rounded-full bg-[#111b21] border border-[#2a3942] flex items-center justify-center text-[#8696a0]"><i class="fa-solid fa-at"></i></div>
-                <div class="flex flex-col flex-1 overflow-hidden">
-                    <div class="flex justify-between items-center w-full"><span class="text-xs text-[#8696a0] truncate max-w-[70%]">${mail.from || 'System'}</span><span class="text-[0.65rem] text-[#8696a0] pr-2">${mail.date}</span></div>
-                    <span class="${textBold} text-sm truncate w-full mt-0.5">${safeSubject}</span>
-                </div>
-                ${unreadDot}
-            </div>
-            <button onclick="window.openArchiveActionMenu(event, '${mail.id}', '${safeSubject}', 'email')" class="text-[#8696a0] hover:text-white transition p-2 text-xl shrink-0 ml-1 relative z-[100]">
-                <i class="fa-solid fa-ellipsis-vertical pointer-events-none"></i>
-            </button>
-        `;
-        list.appendChild(item);
-    });
-
-    let unread = window.mailArchiveDB.some(m => m.unread);
-    const badgeEl = document.getElementById('mail-badge');
-    const archiveMenuBadge = document.getElementById('archive-unread-badge');
-    if (badgeEl) { if (unread) badgeEl.classList.remove('hidden'); else badgeEl.classList.add('hidden'); }
-    if (archiveMenuBadge) { if (unread) archiveMenuBadge.classList.remove('hidden'); else archiveMenuBadge.classList.add('hidden'); }
-};
-
-window.viewSpecificEmail = function(id) {
-    const email = window.mailArchiveDB.find(e => String(e.id) === String(id));
-    if (!email) return;
-    email.unread = false;
-    window.renderEmailArchive();
-
-    document.getElementById('email-read-subject').innerText = email.subject || 'No Subject';
-    document.getElementById('email-read-from').innerText = email.from || 'Unknown';
-    document.getElementById('email-read-date').innerText = email.date || '';
-    let bodyText = email.text || email.body || 'Empty message';
-    document.getElementById('email-read-body').innerHTML = bodyText.replace(/\n/g, '<br>');
-
-    const actionBtn = document.getElementById('email-read-action-btn');
-    if (actionBtn) {
-        let safeSubject = (email.subject || 'No Subject').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-        actionBtn.onclick = (e) => window.openArchiveActionMenu(e, email.id, safeSubject, 'email');
-    }
-
-    document.getElementById('email-list-view').classList.add('hidden');
-    document.getElementById('email-reader-view').classList.remove('hidden');
-    document.getElementById('email-reader-view').classList.add('flex');
-};
-
-window.backToEmailList = function() {
-    document.getElementById('email-reader-view').classList.add('hidden');
-    document.getElementById('email-reader-view').classList.remove('flex');
-    document.getElementById('email-list-view').classList.remove('hidden');
-};
-
-window.openArchiveActionMenu = function(e, itemId, itemTitle, itemType) {
-    if (e) { e.stopPropagation(); e.preventDefault(); }
-    let itemContent = "Текст файла";
-    if (itemType === 'email' && window.mailArchiveDB) {
-        let mail = window.mailArchiveDB.find(m => String(m.id) === String(itemId));
-        if (mail) itemContent = mail.text || mail.body || "";
-    }
-    window.currentArchiveItem = { id: itemId, title: itemTitle, content: itemContent };
-    const modal = document.getElementById('archive-action-modal');
-    const contentBox = document.getElementById('archive-action-content');
-    if (!modal || !contentBox) return;
-    const titleEl = document.getElementById('action-modal-title');
-    if (titleEl) titleEl.innerText = itemTitle || "File Action";
-    modal.classList.remove('hidden'); modal.classList.add('flex');
-    setTimeout(() => { contentBox.classList.remove('translate-y-full'); }, 10);
-};
-
-window.closeArchiveActionMenu = function() {
-    const modal = document.getElementById('archive-action-modal');
-    const contentBox = document.getElementById('archive-action-content');
-    if (contentBox) contentBox.classList.add('translate-y-full');
-    setTimeout(() => { if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } }, 300);
-};
-
-window.archiveAction = function(actionType) {
-    if (!window.currentArchiveItem) return;
-    const { id, content } = window.currentArchiveItem;
-
-    if (actionType === 'delete') {
-        if (window.mailArchiveDB) {
-            window.mailArchiveDB = window.mailArchiveDB.filter(item => String(item.id) !== String(id));
-            if (window.renderEmailArchive) window.renderEmailArchive();
-        }
-        const domItem = document.getElementById(id); if (domItem) domItem.remove();
-        if (window.showToast) window.showToast("Deleted", "Email permanently removed", "", "");
-        const readerView = document.getElementById('email-reader-view');
-        if (readerView && !readerView.classList.contains('hidden')) { window.backToEmailList(); }
-    } else if (actionType === 'copy') {
-        navigator.clipboard.writeText(content).then(() => { if (window.showToast) window.showToast("Copied", "Email text copied to clipboard", "", ""); });
-    } else if (actionType === 'save') {
-        const blob = new Blob([content], { type: 'text/plain' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `Email_${id}.txt`;
-        document.body.appendChild(a); a.click();
-        window.URL.revokeObjectURL(url);
-        if (window.showToast) window.showToast("Saved", "File downloaded to your device", "", "");
-    }
-    window.closeArchiveActionMenu();
-};
-
-window.smartArchive = function() {
-    const archiveList = document.getElementById('archive-list');
-    const emptyMsg = document.getElementById('empty-archive');
-    if (emptyMsg) emptyMsg.style.display = 'none';
-
-    let chatName = window.currentTargetUser ? window.currentTargetUser.name.split(' ')[0] : "Global Room";
-    if (window.currentRoomId === 'private_ai_bot') chatName = "AI Assistant";
-    else if (window.currentRoomId && window.currentRoomId.startsWith('private_me')) chatName = "My Notes";
-
-    let date = new Date().toLocaleDateString();
-    let uniqueId = 'item_' + Date.now();
-
-    let archiveItem = document.createElement('div');
-    archiveItem.id = uniqueId;
-    archiveItem.className = "bg-[#202c33] border border-[#2a3942] p-3 rounded-2xl flex justify-between items-center shadow-sm mb-2";
-    archiveItem.innerHTML = `
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-[#111b21] flex items-center justify-center text-blue-400 border border-[#2a3942]"><i class="fa-solid fa-file-zipper"></i></div>
-            <div class="flex flex-col"><span class="text-white font-bold text-sm">Backup: ${chatName}</span><span class="text-[#8696a0] text-xs">${date} • Database</span></div>
-        </div>
-        <button onclick="window.openArchiveActionMenu(event, '${uniqueId}', 'Backup: ${chatName}', 'backup')" class="text-[#8696a0] hover:text-white transition p-2 text-xl shrink-0 relative z-[100]"><i class="fa-solid fa-ellipsis-vertical pointer-events-none"></i></button>
-    `;
-
-    if (archiveList) archiveList.prepend(archiveItem);
-    if (window.showToast) window.showToast("Archived", "Saved to Cloud Repository", "", "");
-    if (window.closeTrashModal) window.closeTrashModal();
-    if (window.switchTab) window.switchTab(5);
-};
-
 window.smartClear = function() {
     if (confirm("Are you sure you want to clear chat history?")) {
         const chatMsgs = document.getElementById('chat-messages'); if (chatMsgs) chatMsgs.innerHTML = '';
-        if (window.currentRoomId) { firebase.database().ref(window.currentRoomId).remove().catch(e => console.log("Cleared locally")); }
+        if (window.currentRoomId) { firebase.database().ref(window.currentRoomId).remove().catch(() => {}); }
         if (window.closeTrashModal) window.closeTrashModal();
     }
 };
 
 window.openTrashModal = function() { if (window.closeDropdown) window.closeDropdown(); document.getElementById('trash-modal')?.classList.add('active'); };
 window.closeTrashModal = function() { document.getElementById('trash-modal')?.classList.remove('active'); };
-window.actionArchiveChat = function() { window.smartArchive(); };
+window.actionArchiveChat = function() { if (typeof window.smartArchive === 'function') window.smartArchive(); };
 
 window.actionClearHistory = function() {
     if (window.currentRoomId === 'global') { alert("Глобальный чат нельзя очистить! Сообщения в нем остаются навсегда."); return; }
     if (confirm("Clear all messages in this chat?")) {
         const chatMsgs = document.getElementById('chat-messages'); if (chatMsgs) chatMsgs.innerHTML = '';
-        if (window.currentRoomId) { firebase.database().ref(window.currentRoomId).remove().catch(e => console.log("Cleared locally")); }
+        if (window.currentRoomId) { firebase.database().ref(window.currentRoomId).remove().catch(() => {}); }
         if (window.showToast) window.showToast("Chat Cleared", "Message history deleted", "", "");
         if (window.closeTrashModal) window.closeTrashModal();
     }
@@ -1063,7 +917,7 @@ window.autoSetMicLang = function() { window.syncMicLangUI(); };
 
         const safeId = (window.myProfileInfo && window.myProfileInfo.id) ? window.myProfileInfo.id : 'guest';
         const safeName = window.myUsername || 'User';
-        const safePhoto = (window.myProfileInfo && window.myProfileInfo.photo) ? window.myProfileInfo.photo : 'https://ui-avatars.com/api/?name=U';
+        const safePhoto = window._safeSmallPhotoUrl(window.myProfileInfo && window.myProfileInfo.photo);
         let activeFlagCode = (window.myProfileInfo && window.myProfileInfo.flagCode) ? window.myProfileInfo.flagCode : 'un';
         let activeFlag = (window.myProfileInfo && window.myProfileInfo.flag) ? window.myProfileInfo.flag : '🌐';
 
@@ -1266,7 +1120,6 @@ window.autoSetMicLang = function() { window.syncMicLangUI(); };
         if (tail) dispatchGlobalVoicePhrase(tail);
         updateGlobalPillUI('');
 
-        // После окончания сессии возвращаем язык микрофона на Auto
         resetGlobalMicToAuto();
     };
 
@@ -1309,7 +1162,6 @@ window.autoSetMicLang = function() { window.syncMicLangUI(); };
         }, 2000);
     };
 
-    // Прямой перехват смены языка в #plus-mic-lang (работает мгновенно даже при активном микрофоне)
     document.addEventListener('change', (e) => {
         if (!e.target || e.target.id !== 'plus-mic-lang') return;
         if (!window.isChatTabVisibleNow()) return;
@@ -1347,23 +1199,25 @@ window.autoSetMicLang = function() { window.syncMicLangUI(); };
 })();
 
 // ==========================================
-// 6. ЭМОДЗИ И PUSH-УВЕДОМЛЕНИЯ
+// 6. ЭМОДЗИ И PUSH-УВЕДОМЛЕНИЯ (С КЭШЕМ ONESIGNAL_ID)
 // ==========================================
 window.currentEmojiTargetId = null;
 window.toggleEmojiPicker = function(targetId) { window.currentEmojiTargetId = targetId; const picker = document.getElementById('emoji-picker'); if (!picker) return; if (picker.classList.contains('opacity-0')) { picker.classList.remove('opacity-0', 'scale-95', 'pointer-events-none'); picker.classList.add('opacity-100', 'scale-100'); } else { window.closeEmojiPicker(); } };
 window.closeEmojiPicker = function() { const picker = document.getElementById('emoji-picker'); if (picker) { picker.classList.add('opacity-0', 'scale-95', 'pointer-events-none'); picker.classList.remove('opacity-100', 'scale-100'); } };
 window.insertEmoji = function(emoji) { if (window.currentEmojiTargetId) { const input = document.getElementById(window.currentEmojiTargetId); if (input) { input.value += emoji; input.focus(); } } };
 
+window._oneSignalIdCache = window._oneSignalIdCache || {};
 window.sendPushNotification = function(targetUserId, pushData, titleText, bodyText) {
     if (!targetUserId || targetUserId === 'ai' || targetUserId === 'guest') return;
-    firebase.database().ref('users/' + targetUserId + '/onesignal_id').once('value').then(snapshot => {
-        const targetPlayerId = snapshot.val();
+    const uid = String(targetUserId);
+
+    const doSend = (targetPlayerId) => {
         if (!targetPlayerId) return;
         fetch('https://onesignal.com/api/v1/notifications', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json; charset=utf-8',
-                'Authorization': 'Basic os_v2_app_6f6pqhv6fngrfgbvubo2lofpugusgf71153u3ove7cc5wfnrh4oz3tvsqqkj6mbvbrf2b71dd5ltpuzys2dnma5bdzofojkheg6gtya'
+                'Authorization': window.HF_ONESIGNAL_AUTH || 'Basic os_v2_app_6f6pqhv6fngrfgbvubo2lofpugusgf71153u3ove7cc5wfnrh4oz3tvsqqkj6mbvbrf2b71dd5ltpuzys2dnma5bdzofojkheg6gtya'
             },
             body: JSON.stringify({
                 app_id: "f17cf81e-be2b-4d12-9ab5-a05da5b8afa1",
@@ -1373,5 +1227,16 @@ window.sendPushNotification = function(targetUserId, pushData, titleText, bodyTe
                 contents: { "en": bodyText }
             })
         }).catch(err => console.error("Ошибка отправки Push:", err));
-    });
+    };
+
+    if (Object.prototype.hasOwnProperty.call(window._oneSignalIdCache, uid)) {
+        doSend(window._oneSignalIdCache[uid]);
+        return;
+    }
+
+    firebase.database().ref('users/' + uid + '/onesignal_id').once('value').then(snapshot => {
+        const targetPlayerId = snapshot.val() || '';
+        window._oneSignalIdCache[uid] = targetPlayerId;
+        doSend(targetPlayerId);
+    }).catch(() => {});
 };
