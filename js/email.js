@@ -1,4 +1,5 @@
-// --- EMAIL СИСТЕМА (Авто-поиск ID по визитке/профилю, Архив Входящие/Отправленные, Офлайн-доставка, i18n 13 языков и Верхний Баннер) ---
+// --- EMAIL СИСТЕМА (Лимит 10 писем для теста, лёгкий индекс ID, Архив Входящие/Отправленные, i18n 13 языков и Баннер) ---
+window.HF_MAIL_LIMIT = 10; // Лимит писем (для теста 5-10, потом можно увеличить)
 
 window._emailDirectTargetId = null;
 window._emailDirectTargetEmail = '';
@@ -29,6 +30,21 @@ window._getMailDb = function() {
     return null;
 };
 
+window._safeMailPhoto = function(url) {
+    return (typeof url === 'string' && url && !url.startsWith('data:') && url.length < 500) ? url : '';
+};
+
+window._resolveMailAvatar = function(fromId, fallbackPhoto) {
+    if (fromId && Array.isArray(window.participants)) {
+        const part = window.participants.find(p => p && String(p.id) === String(fromId));
+        if (part && part.photo) return part.photo;
+    }
+    if (fromId && window.myProfileInfo && String(window.myProfileInfo.id) === String(fromId) && window.myProfileInfo.photo) {
+        return window.myProfileInfo.photo;
+    }
+    return fallbackPhoto || '';
+};
+
 window._sanitizeEmailKey = function(email) {
     return String(email || '').trim().toLowerCase().replace(/[.#$\[\]\/]/g, ',');
 };
@@ -39,7 +55,6 @@ window._formatMailDate = function(ts) {
     return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-// Глубокое извлечение всех email-адресов из любого объекта профиля / визитки (на любой глубине)
 window._extractEmailsFromObj = function(obj, depth = 0, out = new Set()) {
     if (!obj || depth > 5) return out;
     if (typeof obj === 'string') {
@@ -95,13 +110,13 @@ window.openDirectEmail = function(email, targetUserId = null) {
     }
 };
 
-// Автоматический поиск уникального ID получателя по email (визитка / участники / Firebase)
+// Лёгкий поиск ID получателя (0 лишних выгрузок всей базы — только память + 1 ключ email_index)
 window.resolveEmailTargetId = async function(toEmail, database) {
     const cleanLower = String(toEmail || '').trim().toLowerCase();
     const safeFallback = window._sanitizeEmailKey(cleanLower);
     if (!cleanLower) return safeFallback;
 
-    // 1. Быстрый глубокий поиск среди всех загруженных участников (учитывает любые поля визитки)
+    // 1. Поиск в уже загруженных участниках (0 байт трафика)
     const fromParticipants = (window.participants || []).find(p => {
         if (!p || !p.id || p.id === 'ai') return false;
         if (String(p.id).toLowerCase() === cleanLower) return true;
@@ -111,37 +126,24 @@ window.resolveEmailTargetId = async function(toEmail, database) {
         return String(fromParticipants.id);
     }
 
-    // 2. Проверка собственного профиля (если отправляем письмо на свой же email)
+    // 2. Проверка собственного профиля (0 байт трафика)
     if (window.myProfileInfo && window.myProfileInfo.id && window._objMatchesEmail(window.myProfileInfo, cleanLower)) {
         return String(window.myProfileInfo.id);
     }
 
-    // 3. Сохранённый ID, если письмо открыли из визитки через openDirectEmail
+    // 3. Сохранённый ID из визитки (0 байт трафика)
     if (window._emailDirectTargetId && window._emailDirectTargetEmail === cleanLower) {
         return String(window._emailDirectTargetId);
     }
 
-    // 4. Глубокий поиск по Firebase (users + резервные ветки визиток/профилей)
-    if (database) {
-        const branches = ['users', 'profiles', 'cards', 'business_cards', 'cv'];
-        for (let i = 0; i < branches.length; i++) {
-            try {
-                const snap = await database.ref(branches[i]).once('value');
-                if (!snap || !snap.exists()) continue;
-                let matchedId = null;
-                snap.forEach(child => {
-                    if (matchedId) return;
-                    const val = child.val();
-                    if (!val) return;
-                    if (String(child.key).toLowerCase() === cleanLower || window._objMatchesEmail(val, cleanLower)) {
-                        matchedId = String(val.uid || val.userId || val.id || child.key);
-                    }
-                });
-                if (matchedId) return matchedId;
-            } catch (err) {
-                // Ветка может отсутствовать или быть закрыта правилами — идём дальше
+    // 4. Точечный поиск по лёгкому индексу email_index/{safeEmailKey} (~30 байт вместо всей базы)
+    if (database && safeFallback) {
+        try {
+            const snap = await database.ref('email_index/' + safeFallback).once('value');
+            if (snap && snap.exists() && snap.val()) {
+                return String(snap.val());
             }
-        }
+        } catch (err) {}
     }
 
     // 5. Резервный ключ по нормализованному email
@@ -151,6 +153,14 @@ window.resolveEmailTargetId = async function(toEmail, database) {
 window.handleEmailAttachment = function(event) {
     const file = event.target.files[0];
     if (!file) return;
+
+    // Защита от слива мегабайт в Realtime Database
+    if (file.size > 300 * 1024) {
+        alert('Для экономии трафика в тестовом режиме размер вложения ограничен 300 КБ.');
+        event.target.value = '';
+        return;
+    }
+
     const textEl = document.getElementById('email-text');
     textEl.value += `\n[Uploading ${file.name}...]`;
     const reader = new FileReader();
@@ -190,6 +200,12 @@ window._upsertMailItem = function(item) {
         window.mailArchiveDB.unshift(item);
     }
     window.mailArchiveDB.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+    // Держим в памяти не больше лимита * 2 (входящие + отправленные)
+    const maxCap = (window.HF_MAIL_LIMIT || 10) * 2;
+    if (window.mailArchiveDB.length > maxCap) {
+        window.mailArchiveDB.length = maxCap;
+    }
 };
 
 window._updateMailUnreadBadges = function() {
@@ -205,6 +221,9 @@ window._updateMailUnreadBadges = function() {
     if (archiveMenuBadge) {
         if (unreadCount > 0) archiveMenuBadge.classList.remove('hidden');
         else archiveMenuBadge.classList.add('hidden');
+    }
+    if (typeof window.updateTopTabsGlow === 'function') {
+        window.updateTopTabsGlow();
     }
     return unreadCount;
 };
@@ -272,8 +291,9 @@ window._hfRenderEmailArchive = function() {
             ? `${d.to_label || 'To:'} ${mail.to || String(mail.from || '').replace(/^To:\s*/i, '')}`
             : `${mail.fromFlag ? mail.fromFlag + ' ' : ''}${mail.from || 'System'}`;
 
-        const iconHtml = (!isSent && mail.fromPhoto)
-            ? `<img src="${window._escapeEmailHtml(mail.fromPhoto)}" class="w-10 h-10 shrink-0 rounded-full object-cover border border-[#2a3942]">`
+        const resolvedPhoto = !isSent ? window._resolveMailAvatar(mail.fromId, mail.fromPhoto) : '';
+        const iconHtml = resolvedPhoto
+            ? `<img src="${window._escapeEmailHtml(resolvedPhoto)}" class="w-10 h-10 shrink-0 rounded-full object-cover border border-[#2a3942]">`
             : `<div class="w-10 h-10 shrink-0 rounded-full bg-[#111b21] border border-[#2a3942] flex items-center justify-center text-[#8696a0]">
                    <i class="fa-solid ${isSent ? 'fa-paper-plane text-[#00a884]' : 'fa-envelope text-blue-400'}"></i>
                </div>`;
@@ -303,7 +323,7 @@ window._hfRenderEmailArchive = function() {
 
 window.renderEmailArchive = window._hfRenderEmailArchive;
 
-// Хук на переключение вкладок архива и просмотр письма (независимо от порядка загрузки скриптов)
+// Хук на переключение вкладок архива и просмотр письма (без двойных записей в Firebase)
 window._bindMailArchiveHooks = function() {
     window.renderEmailArchive = window._hfRenderEmailArchive;
 
@@ -325,6 +345,7 @@ window._bindMailArchiveHooks = function() {
         const origView = window.viewSpecificEmail;
         const wrappedView = function(id) {
             const mail = (window.mailArchiveDB || []).find(e => e && String(e.id) === String(id));
+            const res = origView.apply(this, arguments);
             if (mail && mail.unread && mail.folder !== 'sent') {
                 mail.unread = false;
                 const database = window._getMailDb();
@@ -336,7 +357,7 @@ window._bindMailArchiveHooks = function() {
                 window._updateMailUnreadBadges();
                 if (window._isMailArchiveViewActive) window._hfRenderEmailArchive();
             }
-            return origView.apply(this, arguments);
+            return res;
         };
         wrappedView._hfMailWrapped = true;
         window.viewSpecificEmail = wrappedView;
@@ -376,8 +397,7 @@ window.sendEmailForm = function(e) {
             const database = window._getMailDb();
             const myId = String(window.myProfileInfo?.id || localStorage.getItem('hf_active_user') || '');
             const targetId = await window.resolveEmailTargetId(to, database);
-
-            console.log('[Email] Delivered in Firebase to targetId:', targetId, 'for email:', to);
+            const safeMyPhoto = window._safeMailPhoto(window.myProfileInfo?.photo);
 
             if (database) {
                 // А. Сохраняем письмо во ВХОДЯЩИЕ получателя по его уникальному ID
@@ -387,7 +407,7 @@ window.sendEmailForm = function(e) {
                     to: to,
                     from: window.myUsername || window.myProfileInfo?.name || 'User',
                     fromId: myId,
-                    fromPhoto: window.myProfileInfo?.photo || '',
+                    fromPhoto: safeMyPhoto,
                     fromFlag: window.myProfileInfo?.flag || '',
                     subject: subj,
                     text: text,
@@ -395,10 +415,10 @@ window.sendEmailForm = function(e) {
                     unread: true
                 });
 
-                // Б. Сохраняем копию в ОТПРАВЛЕННЫЕ себе (даже при тестовой отправке на свой же email)
+                // Б. Сохраняем копию в ОТПРАВЛЕННЫЕ себе
                 if (myId && myId !== 'guest') {
                     const sentRef = database.ref('emails/' + myId).push();
-                    const sentPayload = {
+                    await sentRef.set({
                         folder: 'sent',
                         to: to,
                         from: 'To: ' + to,
@@ -407,10 +427,8 @@ window.sendEmailForm = function(e) {
                         text: text,
                         timestamp: firebase.database.ServerValue.TIMESTAMP,
                         unread: false
-                    };
-                    await sentRef.set(sentPayload);
+                    });
 
-                    // Сразу добавляем в локальный архив «Отправленные», не дожидаясь задержки сети
                     window._upsertMailItem({
                         id: sentRef.key,
                         dbPath: 'emails/' + myId + '/' + sentRef.key,
@@ -426,18 +444,18 @@ window.sendEmailForm = function(e) {
                     if (window._isMailArchiveViewActive) window._hfRenderEmailArchive();
                 }
 
-                // В. Кладём уведомление в mail_notifications/{targetId} — дождётся получателя даже офлайн
+                // В. Кладём уведомление в mail_notifications/{targetId}
                 await database.ref('mail_notifications/' + targetId).push({
                     mailId: inboxRef.key,
                     fromId: myId,
                     from: window.myUsername || window.myProfileInfo?.name || 'User',
                     fromFlag: window.myProfileInfo?.flag || '',
-                    fromPhoto: window.myProfileInfo?.photo || '',
+                    fromPhoto: safeMyPhoto,
                     subject: subj,
                     timestamp: firebase.database.ServerValue.TIMESTAMP
                 });
 
-                // Г. Внешний push (если подключён)
+                // Г. Внешний push
                 if (typeof window.sendPushNotification === 'function' && String(myId) !== String(targetId)) {
                     try {
                         window.sendPushNotification(
@@ -478,7 +496,7 @@ window.sendEmailForm = function(e) {
 };
 
 // ==========================================
-// ОТДЕЛЬНЫЙ ВЕРХНИЙ БАННЕР НОВОГО ПИСЬМА (1-в-1 СТИЛЬ ПРОПУЩЕННЫХ ВЫЗОВОВ)
+// ОТДЕЛЬНЫЙ ВЕРХНИЙ БАННЕР НОВОГО ПИСЬМА
 // ==========================================
 window.getEmailBannerI18n = function() {
     const fix = { kz: 'kk', cn: 'zh', jp: 'ja', ae: 'ar', sa: 'ar', eg: 'ar', gb: 'en', us: 'en', uk: 'en', br: 'pt', mx: 'es' };
@@ -555,8 +573,9 @@ window.showNewMailBanner = function(dbKey, data, notifyPath) {
         mailId: data.mailId || null
     };
 
-    const avatarHtml = data.fromPhoto
-        ? `<img src="${window._escapeEmailHtml(data.fromPhoto)}" class="w-11 h-11 rounded-full object-cover border-2 border-[#00a884] shrink-0">`
+    const resolvedPhoto = window._resolveMailAvatar(data.fromId, data.fromPhoto);
+    const avatarHtml = resolvedPhoto
+        ? `<img src="${window._escapeEmailHtml(resolvedPhoto)}" class="w-11 h-11 rounded-full object-cover border-2 border-[#00a884] shrink-0">`
         : `<div class="w-11 h-11 rounded-full bg-[#202c33] border-2 border-[#00a884] flex items-center justify-center text-[#00a884] text-lg shrink-0"><i class="fa-solid fa-envelope"></i></div>`;
 
     el.innerHTML = `
@@ -614,7 +633,7 @@ window.openNewMailFromBanner = function() {
     }
 };
 
-// Надёжный радар: синхронизирует и Архив писем (Входящие/Отправленные), и Уведомления (онлайн + офлайн)
+// Экономный радар: строго с .limitToLast(HF_MAIL_LIMIT) и регистрацией в лёгком email_index
 (function initMailNotificationRadar() {
     window._seenMailNotifyKeys = window._seenMailNotifyKeys || new Set();
     window._mailRadarPaths = window._mailRadarPaths || new Set();
@@ -624,7 +643,7 @@ window.openNewMailFromBanner = function() {
         if (!pathRoot || window._mailRadarPaths.has(pathRoot)) return;
         window._mailRadarPaths.add(pathRoot);
 
-        database.ref(pathRoot).on('child_added', (snapshot) => {
+        database.ref(pathRoot).limitToLast(5).on('child_added', (snapshot) => {
             const data = snapshot.val();
             if (!data) return;
             const dedupeKey = data.mailId ? ('mail_' + data.mailId) : ('key_' + snapshot.key);
@@ -634,13 +653,14 @@ window.openNewMailFromBanner = function() {
         });
     };
 
-    const attachArchivePath = (database, pathRoot) => {
+    const attachArchivePath = (database, pathRoot, customLimit) => {
         if (!pathRoot || window._mailArchivePaths.has(pathRoot)) return;
         window._mailArchivePaths.add(pathRoot);
 
-        const ref = database.ref(pathRoot);
+        const limit = customLimit || window.HF_MAIL_LIMIT || 10;
+        const query = database.ref(pathRoot).limitToLast(limit);
 
-        ref.on('child_added', (snap) => {
+        query.on('child_added', (snap) => {
             const val = snap.val();
             if (!val) return;
             const isSent = (val.folder === 'sent') || (val.folder !== 'inbox' && typeof val.from === 'string' && val.from.startsWith('To: '));
@@ -651,20 +671,21 @@ window.openNewMailFromBanner = function() {
                 folder: isSent ? 'sent' : 'inbox',
                 to: val.to || (isSent ? String(val.from || '').replace(/^To:\s*/i, '') : ''),
                 from: val.from || 'System',
+                fromId: val.fromId || '',
                 fromPhoto: val.fromPhoto || '',
                 fromFlag: val.fromFlag || '',
                 subject: val.subject || 'No Subject',
                 text: val.text || val.body || '',
                 timestamp: val.timestamp || Date.now(),
                 date: window._formatMailDate(val.timestamp),
-                unread: isSent ? false : Boolean(val.unread)
+                unread: isSent ? false : (val.unread !== false)
             });
 
             window._updateMailUnreadBadges();
             if (window._isMailArchiveViewActive) window._hfRenderEmailArchive();
         });
 
-        ref.on('child_changed', (snap) => {
+        query.on('child_changed', (snap) => {
             const val = snap.val();
             if (!val) return;
             const isSent = (val.folder === 'sent') || (val.folder !== 'inbox' && typeof val.from === 'string' && val.from.startsWith('To: '));
@@ -679,7 +700,7 @@ window.openNewMailFromBanner = function() {
             if (window._isMailArchiveViewActive) window._hfRenderEmailArchive();
         });
 
-        ref.on('child_removed', (snap) => {
+        query.on('child_removed', (snap) => {
             window.mailArchiveDB = (window.mailArchiveDB || []).filter(m => m && String(m.id) !== String(snap.key));
             window._updateMailUnreadBadges();
             if (window._isMailArchiveViewActive) window._hfRenderEmailArchive();
@@ -694,17 +715,19 @@ window.openNewMailFromBanner = function() {
         clearInterval(timer);
         window._bindMailArchiveHooks();
 
-        // Подписка на основной ID пользователя
+        // Основная подписка по ID пользователя (строго последние HF_MAIL_LIMIT писем)
         attachNotifyPath(database, 'mail_notifications/' + myId);
-        attachArchivePath(database, 'emails/' + myId);
+        attachArchivePath(database, 'emails/' + myId, window.HF_MAIL_LIMIT || 10);
 
-        // Резервная подписка на все email-адреса из собственного профиля/визитки
+        // Регистрируем свой email в лёгком индексе email_index + резервная подписка с лимитом 5
         const myEmails = window._extractEmailsFromObj(window.myProfileInfo);
         myEmails.forEach(mail => {
             const safeEmailKey = window._sanitizeEmailKey(mail);
-            if (safeEmailKey && safeEmailKey !== String(myId)) {
+            if (!safeEmailKey) return;
+            database.ref('email_index/' + safeEmailKey).set(String(myId)).catch(() => {});
+            if (safeEmailKey !== String(myId)) {
                 attachNotifyPath(database, 'mail_notifications/' + safeEmailKey);
-                attachArchivePath(database, 'emails/' + safeEmailKey);
+                attachArchivePath(database, 'emails/' + safeEmailKey, 5);
             }
         });
     }, 800);
