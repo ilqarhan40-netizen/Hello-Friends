@@ -1,9 +1,9 @@
 // ============================================================
-// ЕДИНЫЙ МОДУЛЬ МИКРОФОНОВ (js/microphones.js v7 — FAST & SENSITIVE)
+// ЕДИНЫЙ МОДУЛЬ МИКРОФОНОВ (js/microphones.js v6)
 // 1. Меню 4 независимых комнат (Global / Private / Conference / Video-Audio)
-// 2. Мгновенный отклик SpeechRecognition (interimResults насквозь, без задержки 2-го наговора)
-// 3. Чистый штатный шумодав Agora (AEC/ANS/AGC) без глушения обычного голоса
-// 4. Локальный Mute перед красной трубкой в Конференции и Live
+// 2. Автоперевод речи в язык активного флага (как клавиатура в chat.js) + анти-эхо
+// 3. Тихий вокальный шумодав для Agora
+// 4. Локальный Mute перед красной трубкой в Конференции и Live (без calls.js)
 // ============================================================
 
 (function () {
@@ -119,11 +119,7 @@
             const rId = getPrivateRoomIdSafe();
             if (rId) saved = localStorage.getItem('hf_priv_mic_lang_' + rId) || '';
         } else if (room === 'conf') saved = localStorage.getItem('hf_conf_mic_lang') || '';
-        else if (room === 'video') {
-            const vRoom = window.HF_VIDEO_ROOM && window.HF_VIDEO_ROOM.activeMsgRoom;
-            saved = (vRoom && localStorage.getItem('hf_vid_mic_lang_' + vRoom))
-                || localStorage.getItem('hf_video_mic_lang') || '';
-        }
+        else if (room === 'video') saved = localStorage.getItem('hf_video_mic_lang') || '';
         return normLangCode(saved) || getProfileFlagLang();
     }
 
@@ -133,7 +129,7 @@
         style.id = 'hf-microphones-styles';
         style.textContent = `
             .hf-mic-popup {
-                position: absolute; bottom: calc(65px + env(safe-area-inset-bottom, 0px)); right: 10px; background: #111b21;
+                position: absolute; bottom: 65px; right: 10px; background: #111b21;
                 border: 1px solid #2a3942; border-radius: 20px; padding: 12px;
                 display: none; flex-direction: column; gap: 8px; z-index: 9999;
                 min-width: 235px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
@@ -151,7 +147,7 @@
             .hf-mic-room-badge { font-size: 0.65rem; color: #8696a0; text-transform: none; font-weight: 600; }
             .hf-mic-select {
                 width: 100%; background: #111b21; color: #ffffff; border: 1px solid #2a3942;
-                border-radius: 10px; padding: 8px 10px; font-size: 16px; font-weight: 600;
+                border-radius: 10px; padding: 8px 10px; font-size: 0.85rem; font-weight: 600;
                 outline: none; cursor: pointer;
             }
             .hf-mic-select:focus { border-color: #00a884; }
@@ -381,7 +377,7 @@
     });
 
     // =========================================================================
-    // ЧАСТЬ 2. БЫСТРЫЙ SPEECHRECOGNITION (INTERIM НАСКВОЗЬ) + АНТИ-ЭХО
+    // ЧАСТЬ 2. АВТОПЕРЕВОД РЕЧИ В ЯЗЫК ФЛАГА (КАК КЛАВИАТУРА) + АНТИ-ЭХО
     // =========================================================================
     const GATE = {
         activeBlocks: new Map(),
@@ -390,7 +386,7 @@
         recentCommittedPhrases: [],
         activeRecognition: null,
         transCache: new Map(),
-        sensitivity: 'normal'
+        sensitivity: 'strict'
     };
 
     function normText(str) {
@@ -403,8 +399,8 @@
 
     function pruneQueues() {
         const now = Date.now();
-        GATE.recentPlaybackTexts = GATE.recentPlaybackTexts.filter(x => (now - x.ts) < 9000);
-        GATE.recentCommittedPhrases = GATE.recentCommittedPhrases.filter(x => (now - x.ts) < 3500);
+        GATE.recentPlaybackTexts = GATE.recentPlaybackTexts.filter(x => (now - x.ts) < 12000);
+        GATE.recentCommittedPhrases = GATE.recentCommittedPhrases.filter(x => (now - x.ts) < 4000);
         for (const [k, exp] of GATE.activeBlocks.entries()) {
             if (now > exp) GATE.activeBlocks.delete(k);
         }
@@ -433,7 +429,7 @@
         if (!norm) return true;
         pruneQueues();
         const now = Date.now();
-        return GATE.recentPlaybackTexts.some(item => (now - item.ts) <= 8500 && wordOverlapRatio(norm, item.norm) >= 0.60);
+        return GATE.recentPlaybackTexts.some(item => (now - item.ts) <= 11000 && wordOverlapRatio(norm, item.norm) >= 0.55);
     }
 
     function isRecentDuplicate(rawText, windowMs) {
@@ -444,7 +440,7 @@
         return GATE.recentCommittedPhrases.some(item => {
             if ((now - item.ts) > windowMs) return false;
             if (item.norm === norm) return true;
-            if (norm.length >= 6 && wordOverlapRatio(norm, item.norm) >= 0.90) return true;
+            if (norm.length >= 6 && wordOverlapRatio(norm, item.norm) >= 0.88) return true;
             return false;
         });
     }
@@ -458,8 +454,7 @@
 
     function blockForPlayback(spokenText, maxMs, sourceKey) {
         const key = sourceKey || 'tts';
-        // Ограничиваем максимум до 12 сек, чтобы на мобильных браузерах микрофон не залипал надолго
-        const safeMax = Math.max(1200, Math.min(12000, Number(maxMs) || 6000));
+        const safeMax = Math.max(1500, Math.min(25000, Number(maxMs) || 10000));
         GATE.activeBlocks.set(key, Date.now() + safeMax);
         const norm = normText(spokenText);
         if (norm) {
@@ -472,12 +467,13 @@
         const key = sourceKey || 'tts';
         GATE.activeBlocks.delete(key);
         if (GATE.activeBlocks.size === 0) {
-            const cd = (typeof cooldownMs === 'number') ? cooldownMs : 550;
+            const cd = (typeof cooldownMs === 'number') ? cooldownMs : 750;
             const until = Date.now() + cd;
             if (until > GATE.blockUntilTs) GATE.blockUntilTs = until;
         }
     }
 
+    // Перевод распознанной фразы в язык активного флага (1-в-1 как клавиатура в chat.js)
     async function translateToFlagLang(text, targetLang) {
         const clean = String(text || '').trim();
         if (!clean || !targetLang) return clean;
@@ -487,7 +483,7 @@
         if (GATE.transCache.has(cacheKey)) return GATE.transCache.get(cacheKey);
 
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), 1400) : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 1600) : null;
 
         try {
             const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(clean)}`;
@@ -508,10 +504,10 @@
         return clean;
     }
 
-    function buildSyntheticResultEvent(origEvent, text, isFinal) {
+    function buildSyntheticResultEvent(origEvent, text) {
         const alt = { transcript: text, confidence: 0.99 };
         const resItem = [alt];
-        resItem.isFinal = Boolean(isFinal);
+        resItem.isFinal = true;
         return {
             resultIndex: 0,
             results: [resItem],
@@ -528,20 +524,19 @@
         const src = String(el.currentSrc || el.src || '').toLowerCase();
         if (/(message|cash|email|missed|ringtone|calling)\.mp3/i.test(src)) return;
         if (!el._hfGateKey) el._hfGateKey = 'audio_' + (++audioSeq);
-        const durMs = (el.duration && isFinite(el.duration)) ? Math.ceil(el.duration * 1000) + 500 : 10000;
-        blockForPlayback('', durMs, el._hfGateKey);
+        blockForPlayback('', 25000, el._hfGateKey);
     }, true);
 
     ['ended', 'pause', 'error'].forEach(evtName => {
         document.addEventListener(evtName, (e) => {
             const el = e.target;
             if (el && el.tagName === 'AUDIO' && el._hfGateKey) {
-                unblockAfterPlayback(500, el._hfGateKey);
+                unblockAfterPlayback(700, el._hfGateKey);
             }
         }, true);
     });
 
-    // Блок микрофона при озвучке speechSynthesis
+    // Блок микрофона при озвучке speechSynthesis (работает с js/voice.js)
     if (window.speechSynthesis && typeof window.speechSynthesis.speak === 'function' && !window.speechSynthesis._hfMicHooked) {
         const origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
         const origCancel = window.speechSynthesis.cancel ? window.speechSynthesis.cancel.bind(window.speechSynthesis) : null;
@@ -550,14 +545,14 @@
             if (utter && !utter._hfMicTracked) {
                 utter._hfMicTracked = true;
                 const txt = utter.text || '';
-                const estMs = Math.max(2500, txt.length * 115);
+                const estMs = Math.max(4000, txt.length * 140);
                 blockForPlayback(txt, estMs, 'tts');
 
                 let released = false;
                 const release = () => {
                     if (released) return;
                     released = true;
-                    unblockAfterPlayback(550, 'tts');
+                    unblockAfterPlayback(750, 'tts');
                 };
 
                 const origEnd = utter.onend;
@@ -576,48 +571,60 @@
 
         if (origCancel) {
             window.speechSynthesis.cancel = function () {
-                unblockAfterPlayback(250, 'tts');
+                unblockAfterPlayback(300, 'tts');
                 return origCancel();
             };
         }
         window.speechSynthesis._hfMicHooked = true;
     }
 
-    // Обёртка SpeechRecognition: пропускает interim насквозь, не тормозит onend
+    // Обёртка SpeechRecognition: тихая + автоперевод фразы в язык активного флага
     const NativeSpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (NativeSpeechRec && !NativeSpeechRec._hfMicWrapped) {
-        function FastSpeechRecognition() {
+        function TranslatedSpeechRecognition() {
             const nativeRec = new NativeSpeechRec();
             this._native = nativeRec;
             this._handlers = {};
             this._listeners = { result: [] };
             this._abortedByGate = false;
+            this._lastInterim = '';
+            this._deliveredFinal = false;
+            this._pendingTask = Promise.resolve();
 
             const self = this;
 
-            function emitResult(origEvent, text, isFinal, capturedHandler, capturedListeners) {
+            function deliverFinal(origEvent, finalText) {
                 if (self._abortedByGate || isPlaybackBlocked()) return;
-                const out = String(text || '').trim();
+                const out = String(finalText || '').trim();
                 const cleanNorm = normText(out);
                 if (!cleanNorm) return;
-                if (isFinal) {
-                    if (cleanNorm.length < 2 && !isCJK(cleanNorm)) return;
-                    if (isEchoOfPlayback(out)) return;
-                    if (isRecentDuplicate(out, 1400)) return;
-                    rememberCommittedPhrase(out);
-                } else {
-                    if (isEchoOfPlayback(out)) return;
-                }
+                if (cleanNorm.length < 2 && !isCJK(cleanNorm)) return;
+                if (isEchoOfPlayback(out)) return;
+                if (isRecentDuplicate(out, 1500)) return;
 
-                const synEvent = buildSyntheticResultEvent(origEvent, out, isFinal);
-                const fn = capturedHandler || self._handlers.onresult;
-                if (typeof fn === 'function') {
-                    try { fn.call(self, synEvent); } catch (e) {}
+                rememberCommittedPhrase(out);
+                const synEvent = buildSyntheticResultEvent(origEvent, out);
+
+                if (typeof self._handlers.onresult === 'function') {
+                    self._handlers.onresult.call(self, synEvent);
                 }
-                const list = capturedListeners || self._listeners.result;
-                list.forEach(l => {
-                    try { l.call(self, synEvent); } catch (e) {}
+                self._listeners.result.forEach(fn => {
+                    try { fn.call(self, synEvent); } catch (e) {}
                 });
+            }
+
+            function queueTranslateAndDeliver(origEvent, rawText) {
+                const text = String(rawText || '').trim();
+                if (!text) return;
+                const cleanNorm = normText(text);
+                if (!cleanNorm || (cleanNorm.length < 2 && !isCJK(cleanNorm))) return;
+                if (isEchoOfPlayback(text)) return;
+
+                const targetLang = normLangCode(nativeRec.lang) || getActiveRoomSelectedLang();
+                const task = translateToFlagLang(text, targetLang).then((translated) => {
+                    deliverFinal(origEvent, translated || text);
+                });
+                self._pendingTask = self._pendingTask.then(() => task, () => task);
             }
 
             nativeRec.onresult = function (event) {
@@ -626,14 +633,21 @@
 
                 let finalTxt = '';
                 let interimTxt = '';
+                let maxFinalConf = 0;
 
                 for (let i = event.resultIndex || 0; i < event.results.length; i++) {
                     const res = event.results[i];
                     const alt = res && res[0];
                     if (!alt) continue;
                     const chunk = String(alt.transcript || '');
-                    if (res.isFinal) finalTxt += ' ' + chunk;
-                    else interimTxt += ' ' + chunk;
+                    if (res.isFinal) {
+                        finalTxt += ' ' + chunk;
+                        if (typeof alt.confidence === 'number' && alt.confidence > maxFinalConf) {
+                            maxFinalConf = alt.confidence;
+                        }
+                    } else {
+                        interimTxt += ' ' + chunk;
+                    }
                 }
 
                 finalTxt = finalTxt.trim();
@@ -642,28 +656,34 @@
                 if (finalTxt) {
                     const cleanNorm = normText(finalTxt);
                     if (!cleanNorm || (cleanNorm.length < 2 && !isCJK(cleanNorm))) return;
-                    if (isEchoOfPlayback(finalTxt)) return;
-
-                    // Захватываем обработчики, чтобы фоновый перевод доставился даже после мгновенного onend
-                    const savedHandler = self._handlers.onresult;
-                    const savedListeners = self._listeners.result.slice();
-                    const targetLang = normLangCode(nativeRec.lang) || getActiveRoomSelectedLang();
-
-                    translateToFlagLang(finalTxt, targetLang).then((translated) => {
-                        emitResult(event, translated || finalTxt, true, savedHandler, savedListeners);
-                    });
-                } else if (interimTxt) {
-                    // Пропускаем промежуточный текст сразу — плашка и нарезка работают без задержки
-                    emitResult(event, interimTxt, false);
+                    if (maxFinalConf > 0 && maxFinalConf < 0.30 && cleanNorm.length < 8) return;
+                    self._deliveredFinal = true;
+                    self._lastInterim = '';
+                    queueTranslateAndDeliver(event, finalTxt);
+                } else if (interimTxt && !isEchoOfPlayback(interimTxt)) {
+                    // Промежуточный текст держим внутри до конца фразы, чтобы не улетел без перевода
+                    self._lastInterim = interimTxt;
                 }
             };
 
             nativeRec.onend = function () {
-                if (GATE.activeRecognition === self) GATE.activeRecognition = null;
-                if (self._abortedByGate) return;
-                if (typeof self._handlers.onend === 'function') {
-                    self._handlers.onend.apply(self, arguments);
+                const args = arguments;
+                const finishEnd = () => {
+                    if (GATE.activeRecognition === self) GATE.activeRecognition = null;
+                    if (typeof self._handlers.onend === 'function') {
+                        self._handlers.onend.apply(self, args);
+                    }
+                };
+
+                // Если движок закрылся на промежуточном тексте без isFinal — переводим и отправляем хвост
+                if (!self._abortedByGate && !self._deliveredFinal && self._lastInterim && !isPlaybackBlocked()) {
+                    const tail = self._lastInterim;
+                    self._lastInterim = '';
+                    self._deliveredFinal = true;
+                    queueTranslateAndDeliver(null, tail);
                 }
+
+                self._pendingTask.then(finishEnd, finishEnd);
             };
 
             ['onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onsoundend', 'onaudioend', 'onnomatch', 'onerror'].forEach(prop => {
@@ -677,20 +697,20 @@
         }
 
         ['lang', 'continuous', 'interimResults', 'maxAlternatives', 'grammars'].forEach(prop => {
-            Object.defineProperty(FastSpeechRecognition.prototype, prop, {
+            Object.defineProperty(TranslatedSpeechRecognition.prototype, prop, {
                 get() { return this._native[prop]; },
                 set(v) { this._native[prop] = v; }
             });
         });
 
         ['onresult', 'onstart', 'onaudiostart', 'onsoundstart', 'onspeechstart', 'onspeechend', 'onsoundend', 'onaudioend', 'onnomatch', 'onerror', 'onend'].forEach(prop => {
-            Object.defineProperty(FastSpeechRecognition.prototype, prop, {
+            Object.defineProperty(TranslatedSpeechRecognition.prototype, prop, {
                 get() { return this._handlers[prop] || null; },
                 set(fn) { this._handlers[prop] = (typeof fn === 'function') ? fn : null; }
             });
         });
 
-        FastSpeechRecognition.prototype.start = function () {
+        TranslatedSpeechRecognition.prototype.start = function () {
             if (GATE.activeRecognition && GATE.activeRecognition !== this) {
                 try {
                     GATE.activeRecognition._abortedByGate = true;
@@ -702,11 +722,14 @@
                 this._native.lang = BCP47_MAP[langCode] || 'en-US';
             }
             this._abortedByGate = false;
+            this._lastInterim = '';
+            this._deliveredFinal = false;
+            this._pendingTask = Promise.resolve();
             GATE.activeRecognition = this;
             return this._native.start();
         };
 
-        FastSpeechRecognition.prototype.stop = function () {
+        TranslatedSpeechRecognition.prototype.stop = function () {
             if (GATE.activeRecognition === this) GATE.activeRecognition = null;
             if (!this._handlers.onresult && !this._handlers.onend) {
                 this._abortedByGate = true;
@@ -715,13 +738,14 @@
             return this._native.stop();
         };
 
-        FastSpeechRecognition.prototype.abort = function () {
+        TranslatedSpeechRecognition.prototype.abort = function () {
             this._abortedByGate = true;
+            this._lastInterim = '';
             if (GATE.activeRecognition === this) GATE.activeRecognition = null;
             return this._native.abort();
         };
 
-        FastSpeechRecognition.prototype.addEventListener = function (type, fn, opts) {
+        TranslatedSpeechRecognition.prototype.addEventListener = function (type, fn, opts) {
             if (type === 'result' && typeof fn === 'function') {
                 this._listeners.result.push(fn);
                 return;
@@ -729,7 +753,7 @@
             return this._native.addEventListener(type, fn, opts);
         };
 
-        FastSpeechRecognition.prototype.removeEventListener = function (type, fn, opts) {
+        TranslatedSpeechRecognition.prototype.removeEventListener = function (type, fn, opts) {
             if (type === 'result') {
                 this._listeners.result = this._listeners.result.filter(f => f !== fn);
                 return;
@@ -737,26 +761,237 @@
             return this._native.removeEventListener(type, fn, opts);
         };
 
-        FastSpeechRecognition._hfMicWrapped = true;
-        if (window.SpeechRecognition) window.SpeechRecognition = FastSpeechRecognition;
-        if (window.webkitSpeechRecognition) window.webkitSpeechRecognition = FastSpeechRecognition;
+        TranslatedSpeechRecognition._hfMicWrapped = true;
+        if (window.SpeechRecognition) window.SpeechRecognition = TranslatedSpeechRecognition;
+        if (window.webkitSpeechRecognition) window.webkitSpeechRecognition = TranslatedSpeechRecognition;
     }
 
     // =========================================================================
-    // ЧАСТЬ 3. ЧИСТЫЙ ШТАТНЫЙ ШУМОДАВ AGORA (БЕЗ ГЛУШЕНИЯ ОБЫЧНОГО ГОЛОСА)
+    // ЧАСТЬ 3. ТИХИЙ ШУМОДАВ ДЛЯ AGORA (БЕЗ УСИЛЕНИЯ ФОНА И ШЁПОТА)
     // =========================================================================
+    let sharedAudioCtx = null;
+    function getSharedAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+            try { sharedAudioCtx = new AudioCtx(); } catch (e) { return null; }
+        }
+        return sharedAudioCtx;
+    }
+    ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+        document.addEventListener(evt, () => {
+            const ctx = getSharedAudioContext();
+            if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        }, { passive: true });
+    });
+
+    function buildCleanAudioConstraints(rawAudio) {
+        const base = {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+            googEchoCancellation: true,
+            googAutoGainControl: true,
+            googNoiseSuppression: true,
+            googHighpassFilter: true,
+            googTypingNoiseDetection: true
+        };
+        if (rawAudio === true) return base;
+        if (rawAudio && typeof rawAudio === 'object') {
+            return Object.assign({}, base, rawAudio, { echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+        }
+        return rawAudio;
+    }
+
+    const origGetUserMedia = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+        ? navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+        : null;
+
+    if (origGetUserMedia && !navigator.mediaDevices._hfMicWrapped) {
+        navigator.mediaDevices.getUserMedia = function (constraints) {
+            if (constraints && constraints.audio) {
+                const patched = Object.assign({}, constraints, { audio: buildCleanAudioConstraints(constraints.audio) });
+                return origGetUserMedia(patched).catch(() => origGetUserMedia(constraints));
+            }
+            return origGetUserMedia(constraints);
+        };
+        navigator.mediaDevices._hfMicWrapped = true;
+    }
+
+    async function createQuietAgoraTrack(origCreateMicTrack, config) {
+        const ctx = getSharedAudioContext();
+        if (!ctx || !origGetUserMedia || !window.AgoraRTC || typeof window.AgoraRTC.createCustomAudioTrack !== 'function') {
+            return origCreateMicTrack(config);
+        }
+        if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
+        if (ctx.state !== 'running') return origCreateMicTrack(config);
+
+        const audioConstraints = buildCleanAudioConstraints(true);
+        let rawStream = await origGetUserMedia({ audio: audioConstraints, video: false });
+
+        const highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 110;
+        highpass.Q.value = 0.7;
+
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = 5500;
+        lowpass.Q.value = 0.7;
+
+        const gateGain = ctx.createGain();
+        gateGain.gain.value = 0.0;
+
+        const dest = ctx.createMediaStreamDestination();
+
+        const detectBandpass = ctx.createBiquadFilter();
+        detectBandpass.type = 'bandpass';
+        detectBandpass.frequency.value = 950;
+        detectBandpass.Q.value = 0.6;
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+
+        const silentSink = ctx.createGain();
+        silentSink.gain.value = 0.0;
+
+        highpass.connect(lowpass);
+        lowpass.connect(gateGain);
+        gateGain.connect(dest);
+
+        lowpass.connect(detectBandpass);
+        detectBandpass.connect(analyser);
+        analyser.connect(silentSink);
+        silentSink.connect(dest);
+
+        let sourceNode = ctx.createMediaStreamSource(rawStream);
+        sourceNode.connect(highpass);
+
+        const timeData = new Uint8Array(analyser.fftSize);
+        let noiseFloor = 0.008;
+        let isGateOpen = false;
+        let lastVoiceTs = 0;
+        let isDisposed = false;
+        let isPausedByUser = false;
+
+        const gateTimer = setInterval(() => {
+            if (isDisposed || isPausedByUser) return;
+            const now = ctx.currentTime;
+            if (isPlaybackBlocked()) {
+                if (isGateOpen) {
+                    isGateOpen = false;
+                    gateGain.gain.setTargetAtTime(0.0, now, 0.012);
+                }
+                return;
+            }
+
+            analyser.getByteTimeDomainData(timeData);
+            let sumSq = 0;
+            for (let i = 0; i < timeData.length; i++) {
+                const v = (timeData[i] - 128) / 128;
+                sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / timeData.length);
+
+            if (rms < noiseFloor) {
+                noiseFloor = Math.max(0.004, noiseFloor * 0.90 + rms * 0.10);
+            } else if (!isGateOpen && rms < noiseFloor * 1.8) {
+                noiseFloor = Math.min(0.08, noiseFloor * 0.99 + rms * 0.01);
+            }
+
+            const openTh = Math.max(0.018, noiseFloor * 2.2 + 0.009);
+            const closeTh = Math.max(0.010, noiseFloor * 1.45 + 0.005);
+            const nowMs = Date.now();
+
+            if (rms >= openTh) {
+                lastVoiceTs = nowMs;
+                if (!isGateOpen) {
+                    isGateOpen = true;
+                    gateGain.gain.setTargetAtTime(1.0, now, 0.008);
+                }
+            } else if (isGateOpen) {
+                if (rms >= closeTh) {
+                    lastVoiceTs = nowMs;
+                } else if ((nowMs - lastVoiceTs) > 380) {
+                    isGateOpen = false;
+                    gateGain.gain.setTargetAtTime(0.0, now, 0.05);
+                }
+            }
+        }, 25);
+
+        const outTrack = dest.stream.getAudioTracks()[0];
+        const customTrack = await window.AgoraRTC.createCustomAudioTrack({
+            mediaStreamTrack: outTrack,
+            encoderConfig: 'speech_standard'
+        });
+
+        const stopRawHardware = () => {
+            if (sourceNode) { try { sourceNode.disconnect(); } catch (e) {} sourceNode = null; }
+            if (rawStream) { rawStream.getTracks().forEach(tr => { try { tr.stop(); } catch (e) {} }); rawStream = null; }
+        };
+
+        const origSetEnabled = customTrack.setEnabled ? customTrack.setEnabled.bind(customTrack) : null;
+        if (origSetEnabled) {
+            customTrack.setEnabled = async function (enabled) {
+                if (!enabled) {
+                    isPausedByUser = true;
+                    isGateOpen = false;
+                    try { gateGain.gain.setTargetAtTime(0.0, ctx.currentTime, 0.01); } catch (e) {}
+                    stopRawHardware();
+                    return origSetEnabled(false);
+                } else {
+                    isPausedByUser = false;
+                    if (!rawStream && !isDisposed) {
+                        try {
+                            rawStream = await origGetUserMedia({ audio: audioConstraints, video: false });
+                            if (ctx.state === 'suspended') await ctx.resume();
+                            sourceNode = ctx.createMediaStreamSource(rawStream);
+                            sourceNode.connect(highpass);
+                        } catch (e) {}
+                    }
+                    return origSetEnabled(true);
+                }
+            };
+        }
+
+        const origSetMuted = customTrack.setMuted ? customTrack.setMuted.bind(customTrack) : null;
+        if (origSetMuted) {
+            customTrack.setMuted = async function (muted) {
+                isPausedByUser = Boolean(muted);
+                if (muted) {
+                    isGateOpen = false;
+                    try { gateGain.gain.setTargetAtTime(0.0, ctx.currentTime, 0.01); } catch (e) {}
+                }
+                return origSetMuted(muted);
+            };
+        }
+
+        const origClose = customTrack.close ? customTrack.close.bind(customTrack) : null;
+        customTrack.close = function () {
+            isDisposed = true;
+            clearInterval(gateTimer);
+            stopRawHardware();
+            [highpass, lowpass, gateGain, detectBandpass, analyser, silentSink].forEach(n => { try { n.disconnect(); } catch (e) {} });
+            try { outTrack.stop(); } catch (e) {}
+            if (origClose) return origClose();
+        };
+
+        return customTrack;
+    }
+
     function patchAgoraSDK() {
         if (!window.AgoraRTC || typeof window.AgoraRTC.createMicrophoneAudioTrack !== 'function') return false;
         if (window.AgoraRTC._hfQuietMicPatched) return true;
 
         const origCreateMicTrack = window.AgoraRTC.createMicrophoneAudioTrack.bind(window.AgoraRTC);
         window.AgoraRTC.createMicrophoneAudioTrack = async function (config) {
-            const safeConfig = Object.assign(
-                { AEC: true, ANS: true, AGC: true, encoderConfig: 'speech_standard' },
-                config || {},
-                { AEC: true, ANS: true, AGC: true }
-            );
-            return origCreateMicTrack(safeConfig);
+            const safeConfig = Object.assign({ AEC: true, ANS: true, AGC: true }, config || {}, { AEC: true, ANS: true, AGC: true });
+            try {
+                return await createQuietAgoraTrack(origCreateMicTrack, safeConfig);
+            } catch (err) {
+                return origCreateMicTrack(safeConfig);
+            }
         };
         window.AgoraRTC._hfQuietMicPatched = true;
         return true;
@@ -998,7 +1233,7 @@
     };
     window.HF_ROOMS_MIC = {
         pauseForPlayback: (ms) => blockForPlayback('', ms || 1200, 'manual'),
-        resumeAfterPlayback: () => unblockAfterPlayback(550, 'manual'),
+        resumeAfterPlayback: () => unblockAfterPlayback(650, 'manual'),
         toggleLiveMute: window.toggleLiveMute,
         toggleConfMute: window.toggleConfMute
     };
