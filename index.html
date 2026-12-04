@@ -81,6 +81,7 @@
     <script src="js/communities.js?v=8"></script>
     <script src="js/live-room.js?v=10"></script>
     <script src="js/auth.js?v=2"></script>
+    <script src="js/creator.js"></script>
 
     <style>
         :root { --wa-bg: #0b141a; --wa-panel: #111b21; --wa-border: #202c33; --wa-green: #00a884; --wa-msg-out: #005c4b; --wa-msg-in: #202c33; --wa-text: #e9edef; --wa-text-muted: #8696a0; --hf-purple: #a29bfe; color-scheme: dark; }
@@ -445,10 +446,10 @@
                     <h2 class="text-2xl font-bold text-white mb-2" data-i18n="welcome_empty">Welcome to Hello Friends!</h2>
                     <p class="text-[#8696a0] text-sm" data-i18n="global_smart_net">Global Smart Network</p>
                 </div>
-                <div class="mt-auto mb-20 flex items-center justify-center gap-3 p-3.5 bg-[#111b21] border border-[#202c33] rounded-full shadow-lg">
-                    <img src="ilgar.jpg" class="w-12 h-12 rounded-full object-cover border-2 border-[#00a884] shadow-md">
-                    <span class="text-[0.85rem] text-[#00a884] font-bold tracking-wide pr-3" data-i18n="app_creator_greet">Creator of Hello Friends</span>
-                </div>
+                <div onclick="window.openCreatorModal()" class="cursor-pointer mt-auto mb-20 flex items-center justify-center gap-3 p-3.5 bg-[#111b21] border border-[#202c33] rounded-full shadow-lg">
+                <img src="ilgar.jpg" class="w-12 h-12 rounded-full object-cover border-2 border-[#00a884] shadow-md">
+                <span class="text-[0.85rem] text-[#00a884] font-bold tracking-wide pr-3" data-i18n="app_creator_greet">Creator of Hello Friends</span>
+            </div>
             </div>
 
             <div id="message" class="page-content active h-full flex flex-col relative z-10">
