@@ -1,27 +1,30 @@
-// --- EMAIL СИСТЕМА (Лимит 10 писем для теста, лёгкий индекс ID, Архив Входящие/Отправленные, i18n 13 языков и Баннер) ---
+// --- EMAIL СИСТЕМА (Лимит 10 писем для теста, лёгкий индекс ID, Архив Входящие/Отправленные, i18n 13 языков, Баннер и Защита) ---
 window.HF_MAIL_LIMIT = 10; // Лимит писем (для теста 5-10, потом можно увеличить)
+window.HF_AUTHOR_EMAIL = 'info@hellofriends.chat';
+window.HF_AUTHOR_LINK_ALLOWED_IDS = window.HF_AUTHOR_LINK_ALLOWED_IDS || []; // Резервный список ID
 
 window._emailDirectTargetId = null;
 window._emailDirectTargetEmail = '';
+window._isCreatorEmailMode = false;
 window._mailBannerQueue = window._mailBannerQueue || [];
 window.mailArchiveDB = Array.isArray(window.mailArchiveDB) ? window.mailArchiveDB : [];
 window._mailArchiveFolder = window._mailArchiveFolder || 'inbox';
 window._isMailArchiveViewActive = false;
 
 window._EMAIL_BANNER_DICT = {
-    ru: { new_mail_title: 'НОВОЕ ПИСЬМО', new_mail_from: 'Новое письмо от', btn_skip: 'Пропустить', btn_open_mail: 'Перейти в письмо', email_sending: 'Отправка...', email_success: 'Отправлено! ✔️', email_failed: 'Ошибка ❌', attached: 'Прикреплено!', file_uploaded: 'Файл загружен.', folder_inbox: 'Входящие', folder_sent: 'Отправленные', empty_inbox: 'Во входящих пока пусто.', empty_sent: 'Отправленных писем пока нет.', to_label: 'Кому:' },
-    en: { new_mail_title: 'NEW EMAIL', new_mail_from: 'New email from', btn_skip: 'Skip', btn_open_mail: 'Open email', email_sending: 'Sending...', email_success: 'Success! ✔️', email_failed: 'Failed ❌', attached: 'Attached!', file_uploaded: 'File securely uploaded.', folder_inbox: 'Inbox', folder_sent: 'Sent', empty_inbox: 'Inbox is empty.', empty_sent: 'No sent emails yet.', to_label: 'To:' },
-    az: { new_mail_title: 'YENİ MƏKTUB', new_mail_from: 'Yeni məktub:', btn_skip: 'Keç', btn_open_mail: 'Məktuba keç', email_sending: 'Göndərilir...', email_success: 'Göndərildi! ✔️', email_failed: 'Xəta ❌', attached: 'Əlavə edildi!', file_uploaded: 'Fayl yükləndi.', folder_inbox: 'Gələnlər', folder_sent: 'Göndərilənlər', empty_inbox: 'Gələnlər qutusu boşdur.', empty_sent: 'Göndərilmiş məktub yoxdur.', to_label: 'Kimə:' },
-    tr: { new_mail_title: 'YENİ E-POSTA', new_mail_from: 'Yeni e-posta:', btn_skip: 'Geç', btn_open_mail: 'E-postaya git', email_sending: 'Gönderiliyor...', email_success: 'Gönderildi! ✔️', email_failed: 'Hata ❌', attached: 'Eklendi!', file_uploaded: 'Dosya yüklendi.', folder_inbox: 'Gelenler', folder_sent: 'Gönderilenler', empty_inbox: 'Gelen kutusu boş.', empty_sent: 'Gönderilen e-posta yok.', to_label: 'Kime:' },
-    de: { new_mail_title: 'NEUE E-MAIL', new_mail_from: 'Neue E-Mail von', btn_skip: 'Überspringen', btn_open_mail: 'Öffnen', email_sending: 'Wird gesendet...', email_success: 'Gesendet! ✔️', email_failed: 'Fehler ❌', attached: 'Angehängt!', file_uploaded: 'Datei hochgeladen.', folder_inbox: 'Eingang', folder_sent: 'Gesendet', empty_inbox: 'Posteingang ist leer.', empty_sent: 'Noch keine gesendeten E-Mails.', to_label: 'An:' },
-    kk: { new_mail_title: 'ЖАҢА ХАТ', new_mail_from: 'Жаңа хат:', btn_skip: 'Өткізіп жіберу', btn_open_mail: 'Хатқа өту', email_sending: 'Жіберілуде...', email_success: 'Жіберілді! ✔️', email_failed: 'Қате ❌', attached: 'Тіркелді!', file_uploaded: 'Файл жүктелді.', folder_inbox: 'Кіріс', folder_sent: 'Жіберілгендер', empty_inbox: 'Кіріс хаттар жоқ.', empty_sent: 'Жіберілген хаттар жоқ.', to_label: 'Кімге:' },
-    ar: { new_mail_title: 'بريد جديد', new_mail_from: 'رسالة جديدة من', btn_skip: 'تخطي', btn_open_mail: 'فتح الرسالة', email_sending: 'جارٍ الإرسال...', email_success: 'تم الإرسال! ✔️', email_failed: 'فشل ❌', attached: 'تم الإرفاق!', file_uploaded: 'تم رفع الملف.', folder_inbox: 'الوارد', folder_sent: 'المرسل', empty_inbox: 'صندوق الوارد فارغ.', empty_sent: 'لا توجد رسائل مرسلة.', to_label: 'إلى:' },
-    it: { new_mail_title: 'NUOVA EMAIL', new_mail_from: 'Nuova email da', btn_skip: 'Salta', btn_open_mail: 'Apri email', email_sending: 'Invio...', email_success: 'Inviata! ✔️', email_failed: 'Errore ❌', attached: 'Allegato!', file_uploaded: 'File caricato.', folder_inbox: 'In arrivo', folder_sent: 'Inviate', empty_inbox: 'Nessuna email ricevuta.', empty_sent: 'Nessuna email inviata.', to_label: 'A:' },
-    es: { new_mail_title: 'NUEVO CORREO', new_mail_from: 'Nuevo correo de', btn_skip: 'Omitir', btn_open_mail: 'Ir al correo', email_sending: 'Enviando...', email_success: '¡Enviado! ✔️', email_failed: 'Error ❌', attached: '¡Adjuntado!', file_uploaded: 'Archivo subido.', folder_inbox: 'Recibidos', folder_sent: 'Enviados', empty_inbox: 'Bandeja de entrada vacía.', empty_sent: 'No hay correos enviados.', to_label: 'Para:' },
-    fr: { new_mail_title: 'NOUVEL E-MAIL', new_mail_from: 'Nouvel e-mail de', btn_skip: 'Ignorer', btn_open_mail: 'Ouvrir', email_sending: 'Envoi...', email_success: 'Envoyé ! ✔️', email_failed: 'Échec ❌', attached: 'Joint !', file_uploaded: 'Fichier téléchargé.', folder_inbox: 'Reçus', folder_sent: 'Envoyés', empty_inbox: 'Boîte de réception vide.', empty_sent: 'Aucun e-mail envoyé.', to_label: 'À :' },
-    pt: { new_mail_title: 'NOVO E-MAIL', new_mail_from: 'Novo e-mail de', btn_skip: 'Pular', btn_open_mail: 'Abrir e-mail', email_sending: 'Enviando...', email_success: 'Enviado! ✔️', email_failed: 'Erro ❌', attached: 'Anexado!', file_uploaded: 'Arquivo enviado.', folder_inbox: 'Recebidos', folder_sent: 'Enviados', empty_inbox: 'Caixa de entrada vazia.', empty_sent: 'Nenhum e-mail enviado.', to_label: 'Para:' },
-    ja: { new_mail_title: '新着メール', new_mail_from: '新着メール:', btn_skip: 'スキップ', btn_open_mail: 'メールを開く', email_sending: '送信中...', email_success: '送信完了! ✔️', email_failed: '失敗 ❌', attached: '添付完了!', file_uploaded: 'アップロード完了。', folder_inbox: '受信トレイ', folder_sent: '送信済み', empty_inbox: '受信メールはありません。', empty_sent: '送信メールはありません。', to_label: '宛先:' },
-    zh: { new_mail_title: '新邮件', new_mail_from: '新邮件来自', btn_skip: '跳过', btn_open_mail: '查看邮件', email_sending: '发送中...', email_success: '已发送! ✔️', email_failed: '失败 ❌', attached: '已附加!', file_uploaded: '文件已上传。', folder_inbox: '收件箱', folder_sent: '已发送', empty_inbox: '收件箱为空。', empty_sent: '暂无已发送邮件。', to_label: '收件人:' }
+    ru: { new_mail_title: 'НОВОЕ ПИСЬМО', new_mail_from: 'Новое письмо от', btn_skip: 'Пропустить', btn_open_mail: 'Перейти в письмо', email_sending: 'Отправка...', email_success: 'Отправлено! ✔️', email_failed: 'Ошибка ❌', attached: 'Прикреплено!', file_uploaded: 'Файл загружен.', folder_inbox: 'Входящие', folder_sent: 'Отправленные', empty_inbox: 'Во входящих пока пусто.', empty_sent: 'Отправленных писем пока нет.', to_label: 'Кому:', link_permission_only: 'Ссылка только по разрешению' },
+    en: { new_mail_title: 'NEW EMAIL', new_mail_from: 'New email from', btn_skip: 'Skip', btn_open_mail: 'Open email', email_sending: 'Sending...', email_success: 'Success! ✔️', email_failed: 'Failed ❌', attached: 'Attached!', file_uploaded: 'File securely uploaded.', folder_inbox: 'Inbox', folder_sent: 'Sent', empty_inbox: 'Inbox is empty.', empty_sent: 'No sent emails yet.', to_label: 'To:', link_permission_only: 'Links by permission only' },
+    az: { new_mail_title: 'YENİ MƏKTUB', new_mail_from: 'Yeni məktub:', btn_skip: 'Keç', btn_open_mail: 'Məktuba keç', email_sending: 'Göndərilir...', email_success: 'Göndərildi! ✔️', email_failed: 'Xəta ❌', attached: 'Əlavə edildi!', file_uploaded: 'Fayl yükləndi.', folder_inbox: 'Gələnlər', folder_sent: 'Göndərilənlər', empty_inbox: 'Gələnlər qutusu boşdur.', empty_sent: 'Göndərilmiş məktub yoxdur.', to_label: 'Kimə:', link_permission_only: 'Link yalnız icazə ilə' },
+    tr: { new_mail_title: 'YENİ E-POSTA', new_mail_from: 'Yeni e-posta:', btn_skip: 'Geç', btn_open_mail: 'E-postaya git', email_sending: 'Gönderiliyor...', email_success: 'Gönderildi! ✔️', email_failed: 'Hata ❌', attached: 'Eklendi!', file_uploaded: 'Dosya yüklendi.', folder_inbox: 'Gelenler', folder_sent: 'Gönderilenler', empty_inbox: 'Gelen kutusu boş.', empty_sent: 'Gönderilen e-posta yok.', to_label: 'Kime:', link_permission_only: 'Bağlantı yalnızca izinle' },
+    de: { new_mail_title: 'NEUE E-MAIL', new_mail_from: 'Neue E-Mail von', btn_skip: 'Überspringen', btn_open_mail: 'Öffnen', email_sending: 'Wird gesendet...', email_success: 'Gesendet! ✔️', email_failed: 'Fehler ❌', attached: 'Angehängt!', file_uploaded: 'Datei hochgeladen.', folder_inbox: 'Eingang', folder_sent: 'Gesendet', empty_inbox: 'Posteingang ist leer.', empty_sent: 'Noch keine gesendeten E-Mails.', to_label: 'An:', link_permission_only: 'Links nur mit Erlaubnis' },
+    kk: { new_mail_title: 'ЖАҢА ХАТ', new_mail_from: 'Жаңа хат:', btn_skip: 'Өткізіп жіберу', btn_open_mail: 'Хатқа өту', email_sending: 'Жіберілуде...', email_success: 'Жіберілді! ✔️', email_failed: 'Қате ❌', attached: 'Тіркелді!', file_uploaded: 'Файл жүктелді.', folder_inbox: 'Кіріс', folder_sent: 'Жіберілгендер', empty_inbox: 'Кіріс хаттар жоқ.', empty_sent: 'Жіберілген хаттар жоқ.', to_label: 'Кімге:', link_permission_only: 'Сілтеме тек рұқсатпен' },
+    ar: { new_mail_title: 'بريد جديد', new_mail_from: 'رسالة جديدة من', btn_skip: 'تخطي', btn_open_mail: 'فتح الرسالة', email_sending: 'جارٍ الإرسال...', email_success: 'تم الإرسال! ✔️', email_failed: 'فشل ❌', attached: 'تم الإرفاق!', file_uploaded: 'تم رفع الملف.', folder_inbox: 'الوارد', folder_sent: 'المرسل', empty_inbox: 'صندوق الوارد فارغ.', empty_sent: 'لا توجد رسائل مرسلة.', to_label: 'إلى:', link_permission_only: 'الروابط بإذن فقط' },
+    it: { new_mail_title: 'NUOVA EMAIL', new_mail_from: 'Nuova email da', btn_skip: 'Salta', btn_open_mail: 'Apri email', email_sending: 'Invio...', email_success: 'Inviata! ✔️', email_failed: 'Errore ❌', attached: 'Allegato!', file_uploaded: 'File caricato.', folder_inbox: 'In arrivo', folder_sent: 'Inviate', empty_inbox: 'Nessuna email ricevuta.', empty_sent: 'Nessuna email inviata.', to_label: 'A:', link_permission_only: 'Link solo su autorizzazione' },
+    es: { new_mail_title: 'NUEVO CORREO', new_mail_from: 'Nuevo correo de', btn_skip: 'Omitir', btn_open_mail: 'Ir al correo', email_sending: 'Enviando...', email_success: '¡Enviado! ✔️', email_failed: 'Error ❌', attached: '¡Adjuntado!', file_uploaded: 'Archivo subido.', folder_inbox: 'Recibidos', folder_sent: 'Enviados', empty_inbox: 'Bandeja de entrada vacía.', empty_sent: 'No hay correos enviados.', to_label: 'Para:', link_permission_only: 'Enlaces solo con permiso' },
+    fr: { new_mail_title: 'NOUVEL E-MAIL', new_mail_from: 'Nouvel e-mail de', btn_skip: 'Ignorer', btn_open_mail: 'Ouvrir', email_sending: 'Envoi...', email_success: 'Envoyé ! ✔️', email_failed: 'Échec ❌', attached: 'Joint !', file_uploaded: 'Fichier téléchargé.', folder_inbox: 'Reçus', folder_sent: 'Envoyés', empty_inbox: 'Boîte de réception vide.', empty_sent: 'Aucun e-mail envoyé.', to_label: 'À :', link_permission_only: 'Liens sur autorisation uniquement' },
+    pt: { new_mail_title: 'NOVO E-MAIL', new_mail_from: 'Novo e-mail de', btn_skip: 'Pular', btn_open_mail: 'Abrir e-mail', email_sending: 'Enviando...', email_success: 'Enviado! ✔️', email_failed: 'Erro ❌', attached: 'Anexado!', file_uploaded: 'Arquivo enviado.', folder_inbox: 'Recebidos', folder_sent: 'Enviados', empty_inbox: 'Caixa de entrada vazia.', empty_sent: 'Nenhum e-mail enviado.', to_label: 'Para:', link_permission_only: 'Links somente com permissão' },
+    ja: { new_mail_title: '新着メール', new_mail_from: '新着メール:', btn_skip: 'スキップ', btn_open_mail: 'メールを開く', email_sending: '送信中...', email_success: '送信完了! ✔️', email_failed: '失敗 ❌', attached: '添付完了!', file_uploaded: 'アップロード完了。', folder_inbox: '受信トレイ', folder_sent: '送信済み', empty_inbox: '受信メールはありません。', empty_sent: '送信メールはありません。', to_label: '宛先:', link_permission_only: 'リンクは許可制です' },
+    zh: { new_mail_title: '新邮件', new_mail_from: '新邮件来自', btn_skip: '跳过', btn_open_mail: '查看邮件', email_sending: '发送中...', email_success: '已发送! ✔️', email_failed: '失败 ❌', attached: '已附加!', file_uploaded: '文件已上传。', folder_inbox: '收件箱', folder_sent: '已发送', empty_inbox: '收件箱为空。', empty_sent: '暂无已发送邮件。', to_label: '收件人:', link_permission_only: '链接仅限授权发送' }
 };
 
 window._getMailDb = function() {
@@ -85,14 +88,296 @@ window._objMatchesEmail = function(obj, targetEmailLower) {
     return found.has(targetEmailLower);
 };
 
+// ==========================================
+// ЗАЩИТА: АНТИСПАМ, УГРОЗЫ, МАТ, ССЫЛКИ ПО ID И ЗНАЧОК «СТОП»
+// ==========================================
+window._isAuthorOwner = function() {
+    if (window.isGodMode === true) return true;
+    const prof = window.myProfileInfo || {};
+    if (prof.isAdmin === true || prof.role === 'admin' || prof.role === 'creator') return true;
+    const name = String(prof.name || window.myUsername || '').toLowerCase();
+    if (name.includes('ilgar')) return true;
+    if (window._objMatchesEmail(prof, window.HF_AUTHOR_EMAIL)) return true;
+    if (window._objMatchesEmail(prof, 'hellofriendsaap@gmail.com')) return true;
+    return false;
+};
+
+window._playMailStopSound = function() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.18);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+        setTimeout(() => { try { ctx.close(); } catch (e) {} }, 400);
+    } catch (e) {}
+};
+
+window._triggerMailStopFeedback = function(reason) {
+    window._playMailStopSound();
+    try { if (navigator.vibrate) navigator.vibrate([90, 50, 90]); } catch (e) {}
+
+    if (!document.getElementById('hf-mail-stop-styles')) {
+        const st = document.createElement('style');
+        st.id = 'hf-mail-stop-styles';
+        st.textContent = `
+            @keyframes hfStopPop {
+                0% { opacity: 0; transform: scale(0.72); }
+                20% { opacity: 1; transform: scale(1.06); }
+                35% { transform: scale(1); }
+                82% { opacity: 1; transform: scale(1); }
+                100% { opacity: 0; transform: scale(0.9); }
+            }
+            .hf-mail-stop-overlay {
+                position: fixed;
+                inset: 0;
+                z-index: 100005;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
+                padding: 20px;
+            }
+            .hf-mail-stop-box {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                padding: 18px 24px;
+                border-radius: 22px;
+                background: rgba(17, 27, 33, 0.94);
+                border: 1.5px solid rgba(239, 68, 68, 0.78);
+                box-shadow: 0 0 36px rgba(239, 68, 68, 0.42), 0 14px 40px rgba(0, 0, 0, 0.7);
+                animation: hfStopPop var(--hf-stop-dur, 1.5s) ease forwards;
+            }
+            .hf-mail-stop-icon {
+                width: 62px;
+                height: 62px;
+                border-radius: 50%;
+                background: rgba(239, 68, 68, 0.16);
+                border: 2.5px solid #ef4444;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: #ef4444;
+                box-shadow: 0 0 20px rgba(239, 68, 68, 0.35);
+            }
+            .hf-mail-stop-text {
+                color: #fecaca;
+                font-size: 13px;
+                font-weight: 700;
+                text-align: center;
+                max-width: 240px;
+                line-height: 1.35;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    const old = document.getElementById('hf-mail-stop-overlay');
+    if (old) old.remove();
+
+    const isLink = (reason === 'link');
+    const durMs = isLink ? 2200 : 1500;
+    const dict = window.getEmailBannerI18n();
+    const caption = isLink ? (dict.link_permission_only || 'Links by permission only') : '';
+
+    const wrap = document.createElement('div');
+    wrap.id = 'hf-mail-stop-overlay';
+    wrap.className = 'hf-mail-stop-overlay';
+    wrap.innerHTML = `
+        <div class="hf-mail-stop-box" style="--hf-stop-dur:${durMs}ms;">
+            <div class="hf-mail-stop-icon">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                </svg>
+            </div>
+            ${caption ? `<div class="hf-mail-stop-text">${window._escapeEmailHtml(caption)}</div>` : ''}
+        </div>
+    `;
+    document.body.appendChild(wrap);
+
+    setTimeout(() => {
+        if (wrap && wrap.parentNode) wrap.remove();
+    }, durMs + 60);
+};
+
+window._mailContainsAbuseOrThreat = function(rawText) {
+    if (!rawText) return false;
+    const low = String(rawText).toLowerCase();
+
+    // Антиспам на бессмысленный повтор одного символа подряд (12+ раз)
+    if (/(.)\1{11,}/u.test(low)) return true;
+
+    const collapsed = low
+        .replace(/([a-zа-яёəöüçşğı])[\.\*\-_]+(?=[a-zа-яёəöüçşğı])/gi, '$1')
+        .replace(/(.)\1{2,}/g, '$1');
+
+    const patterns = [
+        // Угрозы (RU / EN / AZ / TR)
+        /(^|[^а-яё])(убью|убить|зарежу|зарезать|пристрелю|пристрелить|взорву|взорвать|сдохни|сдохнешь|умри|вырежу|перережу|сожгу тебя|уничтожу тебя|сломаю тебе|разобью тебе|найду тебя и)(?=$|[^а-яё])/i,
+        /\b(kill you|i will kill|gonna kill|murder you|shoot you|stab you|bomb you|blow up|go die|hope you die|destroy you)\b/i,
+        /\b(öldürəcəm|öldürərəm|öldürecem|öldüreceğim|öldürürüm|gəbər|geber|kəsəcəm|kesecem|parçalayacam|partladacam|bombalayacam|canını alacam)\b/i,
+        // Явный мат и грубые оскорбления (RU / EN / AZ / TR)
+        /(^|[^а-яё])(хуй|хуя|хуе|хуё|хуи|хую|пизд|ебат|ебан|ёбан|ебал|ебёт|ебет|ебуч|ебло|ёбл|заеб|заёб|наеб|наёб|уеб|уёб|выеб|доеб|отъеб|съеб|бляд|блять|блядь|мудак|мудил|гандон|гондон|пидор|пидар|шлюх|ублюд|долбоеб|долбоёб)/i,
+        /(^|[^а-яё])(сука|суки|сучка|сучку|мразь|тварь|чмо)(?=$|[^а-яё])/i,
+        /\b(fuck|fucking|fucked|fucker|motherfucker|shit|bullshit|bitch|asshole|bastard|dickhead|cunt|whore|slut|faggot|nigger)\b/i,
+        /\b(siktir|sikim|sikəm|sikərəm|sikerim|amcıq|amcık|qəhbə|kahpe|orospu|pezevenk|oğraş|ogras|yarrak|yaraq|piç|bicbala|ananı|ananın)\b/i
+    ];
+
+    for (let i = 0; i < patterns.length; i++) {
+        if (patterns[i].test(low) || patterns[i].test(collapsed)) return true;
+    }
+    return false;
+};
+
+window._mailContainsLink = function(rawText) {
+    if (!rawText) return false;
+    const cleaned = String(rawText).toLowerCase().replace(/info@hellofriends\.chat/gi, ' ');
+    if (/(https?:\/\/|ftp:\/\/|tg:\/\/|www\.)/i.test(cleaned)) return true;
+    if (/\b(t\.me|wa\.me|youtu\.be|bit\.ly|tinyurl\.com|clck\.ru|vk\.com|instagram\.com|tiktok\.com|facebook\.com|fb\.com|x\.com|twitter\.com|discord\.gg)\b/i.test(cleaned)) return true;
+
+    const withoutEmails = cleaned.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' ');
+    if (/\b[a-z0-9][a-z0-9-]{0,61}\.(com|ru|net|org|az|tr|io|me|gg|tv|xyz|info|biz|co|cc|ly|app|chat|site|online|store|shop|pro|club|top|su|ua|kz|de|fr|it|es|uk|cn|jp|gov|edu|рф)\b/i.test(withoutEmails)) {
+        return true;
+    }
+    return false;
+};
+
+window.isAuthorLinkAllowed = async function(userId, database) {
+    if (window._isAuthorOwner()) return true;
+    const uid = String(userId || '').trim();
+    if (!uid || uid === 'guest') return false;
+
+    if (Array.isArray(window.HF_AUTHOR_LINK_ALLOWED_IDS) && window.HF_AUTHOR_LINK_ALLOWED_IDS.map(String).includes(uid)) {
+        return true;
+    }
+    if (database) {
+        try {
+            const snap = await database.ref('author_link_whitelist/' + uid).once('value');
+            if (snap && snap.exists() && snap.val()) return true;
+        } catch (e) {}
+    }
+    return false;
+};
+
+window.setAuthorLinkPermission = async function(userId, allowed) {
+    const uid = String(userId || '').trim();
+    const database = window._getMailDb();
+    if (!uid || !database) return false;
+    try {
+        if (allowed) {
+            await database.ref('author_link_whitelist/' + uid).set({
+                allowed: true,
+                updatedAt: firebase.database.ServerValue.TIMESTAMP
+            });
+        } else {
+            await database.ref('author_link_whitelist/' + uid).remove();
+        }
+        return true;
+    } catch (e) {
+        console.error('Whitelist update failed:', e);
+        return false;
+    }
+};
+
+window.openAuthorLinksManager = async function() {
+    if (!window._isAuthorOwner()) return;
+    const database = window._getMailDb();
+
+    let allowedMap = {};
+    if (database) {
+        try {
+            const snap = await database.ref('author_link_whitelist').once('value');
+            if (snap && snap.exists()) allowedMap = snap.val() || {};
+        } catch (e) {}
+    }
+
+    let modal = document.getElementById('hf-author-links-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'hf-author-links-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,11,15,0.82);backdrop-filter:blur(8px);';
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+        document.body.appendChild(modal);
+    }
+
+    const allowedIds = Object.keys(allowedMap).filter(k => allowedMap[k]);
+    const parts = (window.participants || []).filter(p => p && p.id && p.id !== 'ai' && String(p.id) !== String(window.myProfileInfo?.id || ''));
+
+    const allowedHtml = allowedIds.length
+        ? allowedIds.map(id => {
+            const p = parts.find(x => String(x.id) === String(id));
+            const label = p && p.name ? `${window._escapeEmailHtml(p.name)} (${window._escapeEmailHtml(id)})` : window._escapeEmailHtml(id);
+            return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(0,250,173,0.08);border:1px solid rgba(0,250,173,0.28);margin-bottom:6px;">
+                    <span style="font-size:12px;color:#e5f2ed;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>
+                    <button type="button" onclick="window.setAuthorLinkPermission('${String(id).replace(/'/g, "\\'")}', false).then(()=>window.openAuthorLinksManager())" style="border:none;background:rgba(239,68,68,0.2);color:#f87171;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer;">✕</button>
+                </div>
+            `;
+        }).join('')
+        : '<div style="font-size:12px;color:#8696a0;text-align:center;padding:8px 0;">Список пока пуст</div>';
+
+    const quickPartsHtml = parts.length
+        ? parts.slice(0, 12).map(p => {
+            const isOk = Boolean(allowedMap[p.id]);
+            return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-bottom:6px;">
+                    <div style="overflow:hidden;">
+                        <div style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window._escapeEmailHtml(p.name || 'User')}</div>
+                        <div style="font-size:10px;color:#8696a0;">ID: ${window._escapeEmailHtml(p.id)}</div>
+                    </div>
+                    <button type="button" onclick="window.setAuthorLinkPermission('${String(p.id).replace(/'/g, "\\'")}', ${!isOk}).then(()=>window.openAuthorLinksManager())" style="border:none;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;background:${isOk ? 'rgba(239,68,68,0.22)' : '#00a884'};color:${isOk ? '#f87171' : '#111b21'};">
+                        ${isOk ? 'Забрать' : 'Разрешить'}
+                    </button>
+                </div>
+            `;
+        }).join('')
+        : '';
+
+    modal.innerHTML = `
+        <div style="width:100%;max-width:360px;max-height:82vh;overflow-y:auto;padding:20px;border-radius:22px;background:#111b21;border:1px solid rgba(0,250,173,0.45);box-shadow:0 20px 50px rgba(0,0,0,0.75);color:#fff;font-family:inherit;box-sizing:border-box;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                <span style="font-size:14px;font-weight:700;color:#00faad;">🔗 Доступ к ссылкам (ID)</span>
+                <button type="button" onclick="document.getElementById('hf-author-links-modal')?.remove()" style="width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.08);color:#fff;cursor:pointer;">✕</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:14px;">
+                <input id="hf-allow-id-input" type="text" placeholder="Введите ID пользователя..." style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid #2a3942;background:#202c33;color:#fff;font-size:13px;outline:none;">
+                <button type="button" onclick="(function(){const v=document.getElementById('hf-allow-id-input')?.value.trim();if(v)window.setAuthorLinkPermission(v,true).then(()=>window.openAuthorLinksManager());})()" style="padding:9px 14px;border:none;border-radius:10px;background:#00a884;color:#111b21;font-size:14px;font-weight:700;cursor:pointer;">+</button>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:#8696a0;text-transform:uppercase;margin-bottom:6px;">Разрешённые ID (${allowedIds.length})</div>
+            <div style="margin-bottom:12px;">${allowedHtml}</div>
+            ${quickPartsHtml ? `<div style="font-size:11px;font-weight:700;color:#8696a0;text-transform:uppercase;margin-bottom:6px;">Участники</div><div>${quickPartsHtml}</div>` : ''}
+        </div>
+    `;
+};
+
 window.openEmailModal = function() {
+    window._isCreatorEmailMode = false;
     if (window.closeDropdown) window.closeDropdown();
     const modal = document.getElementById('email-modal');
     if (modal) modal.classList.add('active');
 };
 
-window.openDirectEmail = function(email, targetUserId = null) {
+window.openDirectEmail = function(email, targetUserId = null, fromCreator = false) {
     window.openEmailModal();
+    window._isCreatorEmailMode = Boolean(fromCreator);
     const cleanEmail = String(email || '').trim();
     const toInput = document.getElementById('email-to');
     if (toInput && cleanEmail) toInput.value = cleanEmail;
@@ -369,19 +654,65 @@ window.addEventListener('load', () => {
     setTimeout(window._bindMailArchiveHooks, 800);
 });
 
-window.sendEmailForm = function(e) {
+window.sendEmailForm = async function(e) {
     e.preventDefault();
 
-    const dict = window.getEmailBannerI18n();
     const btn = e.target.querySelector('button[type="submit"]');
+    if (!btn || btn.disabled) return;
+
+    const toEl = document.getElementById('email-to');
+    const subjEl = document.getElementById('email-subject');
+    const textEl = document.getElementById('email-text');
+
+    const to = (toEl?.value || '').trim();
+    const subj = (subjEl?.value || '').trim();
+    const text = (textEl?.value || '').trim();
+    const combinedText = `${subj} ${text}`.trim();
+
+    const isAuthorEmail = to.toLowerCase() === window.HF_AUTHOR_EMAIL;
+    const isFromCreatorCard = Boolean(window._isCreatorEmailMode) && isAuthorEmail;
+    const database = window._getMailDb();
+    const myId = String(window.myProfileInfo?.id || localStorage.getItem('hf_active_user') || '');
+
+    // 1. Проверка угроз, мата и спама — при срабатывании «Стоп» + звук + обнуление текста письма
+    if (window._mailContainsAbuseOrThreat(combinedText)) {
+        window._triggerMailStopFeedback('abuse');
+        if (subjEl) subjEl.value = '';
+        if (textEl) textEl.value = '';
+        return;
+    }
+
+    // 2. Антифлуд (30 сек для обычной почты, 60 сек для писем автору; владельца не ограничиваем)
+    if (!window._isAuthorOwner()) {
+        const cdKey = isAuthorEmail ? 'hf_last_author_mail_ts' : 'hf_last_mail_ts';
+        const cdMs = isAuthorEmail ? 60000 : 30000;
+        const lastTs = parseInt(localStorage.getItem(cdKey) || '0', 10);
+        if (lastTs && (Date.now() - lastTs < cdMs)) {
+            window._triggerMailStopFeedback('abuse');
+            if (subjEl) subjEl.value = '';
+            if (textEl) textEl.value = '';
+            return;
+        }
+    }
+
+    // 3. Проверка ссылок ТОЛЬКО для писем автору — без обнуления текста, подпись «Ссылка только по разрешению»
+    if (isAuthorEmail && window._mailContainsLink(combinedText)) {
+        btn.disabled = true;
+        const allowed = await window.isAuthorLinkAllowed(myId, database);
+        btn.disabled = false;
+        if (!allowed) {
+            window._triggerMailStopFeedback('link');
+            return;
+        }
+    }
+
+    const dict = window.getEmailBannerI18n();
     const originalHTML = btn.innerHTML;
 
+    btn.disabled = true;
     btn.innerText = dict.email_sending || 'Sending...';
     btn.classList.add('animate-pulse');
 
-    const to = document.getElementById('email-to').value.trim();
-    const subj = document.getElementById('email-subject').value.trim();
-    const text = document.getElementById('email-text').value.trim();
     const templateParams = {
         to_email: to,
         subject: subj,
@@ -389,31 +720,37 @@ window.sendEmailForm = function(e) {
         from_name: window.myUsername || 'User'
     };
 
-    // 1. Отправка через EmailJS
+    // 4. Отправка через EmailJS
     emailjs.send("service_9pdd32d", "template_slxkkuk", templateParams, "NXn0TeAF95L5qScxO").then(async function() {
-
-        // 2. Firebase (Входящие получателя, Отправленные отправителя и Верхний Баннер по ID)
         try {
-            const database = window._getMailDb();
-            const myId = String(window.myProfileInfo?.id || localStorage.getItem('hf_active_user') || '');
+            localStorage.setItem(isAuthorEmail ? 'hf_last_author_mail_ts' : 'hf_last_mail_ts', String(Date.now()));
+        } catch (err) {}
+
+        // 5. Firebase: при заходе через карточку создателя — без баннера и push; обычная почта работает как раньше
+        try {
             const targetId = await window.resolveEmailTargetId(to, database);
             const safeMyPhoto = window._safeMailPhoto(window.myProfileInfo?.photo);
 
             if (database) {
-                // А. Сохраняем письмо во ВХОДЯЩИЕ получателя по его уникальному ID
-                const inboxRef = database.ref('emails/' + targetId).push();
-                await inboxRef.set({
-                    folder: 'inbox',
-                    to: to,
-                    from: window.myUsername || window.myProfileInfo?.name || 'User',
-                    fromId: myId,
-                    fromPhoto: safeMyPhoto,
-                    fromFlag: window.myProfileInfo?.flag || '',
-                    subject: subj,
-                    text: text,
-                    timestamp: firebase.database.ServerValue.TIMESTAMP,
-                    unread: true
-                });
+                let inboxKey = null;
+
+                // А. Сохраняем письмо во ВХОДЯЩИЕ получателя (если это не тихая отправка через карточку создателя)
+                if (!isFromCreatorCard) {
+                    const inboxRef = database.ref('emails/' + targetId).push();
+                    inboxKey = inboxRef.key;
+                    await inboxRef.set({
+                        folder: 'inbox',
+                        to: to,
+                        from: window.myUsername || window.myProfileInfo?.name || 'User',
+                        fromId: myId,
+                        fromPhoto: safeMyPhoto,
+                        fromFlag: window.myProfileInfo?.flag || '',
+                        subject: subj,
+                        text: text,
+                        timestamp: firebase.database.ServerValue.TIMESTAMP,
+                        unread: true
+                    });
+                }
 
                 // Б. Сохраняем копию в ОТПРАВЛЕННЫЕ себе
                 if (myId && myId !== 'guest') {
@@ -444,27 +781,28 @@ window.sendEmailForm = function(e) {
                     if (window._isMailArchiveViewActive) window._hfRenderEmailArchive();
                 }
 
-                // В. Кладём уведомление в mail_notifications/{targetId}
-                await database.ref('mail_notifications/' + targetId).push({
-                    mailId: inboxRef.key,
-                    fromId: myId,
-                    from: window.myUsername || window.myProfileInfo?.name || 'User',
-                    fromFlag: window.myProfileInfo?.flag || '',
-                    fromPhoto: safeMyPhoto,
-                    subject: subj,
-                    timestamp: firebase.database.ServerValue.TIMESTAMP
-                });
+                // В. Уведомление и Push (вешаются как раньше, НЕ вешаются только при заходе через карточку создателя)
+                if (!isFromCreatorCard) {
+                    await database.ref('mail_notifications/' + targetId).push({
+                        mailId: inboxKey,
+                        fromId: myId,
+                        from: window.myUsername || window.myProfileInfo?.name || 'User',
+                        fromFlag: window.myProfileInfo?.flag || '',
+                        fromPhoto: safeMyPhoto,
+                        subject: subj,
+                        timestamp: firebase.database.ServerValue.TIMESTAMP
+                    });
 
-                // Г. Внешний push
-                if (typeof window.sendPushNotification === 'function' && String(myId) !== String(targetId)) {
-                    try {
-                        window.sendPushNotification(
-                            targetId,
-                            { type: 'email', mailId: inboxRef.key, fromName: window.myUsername || 'User' },
-                            '📧 ' + (dict.new_mail_title || 'NEW EMAIL'),
-                            `${window.myUsername || 'User'}${subj ? ': ' + subj : ''}`
-                        );
-                    } catch (pushErr) {}
+                    if (typeof window.sendPushNotification === 'function' && String(myId) !== String(targetId)) {
+                        try {
+                            window.sendPushNotification(
+                                targetId,
+                                { type: 'email', mailId: inboxKey, fromName: window.myUsername || 'User' },
+                                '📧 ' + (dict.new_mail_title || 'NEW EMAIL'),
+                                `${window.myUsername || 'User'}${subj ? ': ' + subj : ''}`
+                            );
+                        } catch (pushErr) {}
+                    }
                 }
             }
         } catch (err) {
@@ -473,6 +811,7 @@ window.sendEmailForm = function(e) {
 
         window._emailDirectTargetId = null;
         window._emailDirectTargetEmail = '';
+        window._isCreatorEmailMode = false;
 
         btn.classList.remove('animate-pulse');
         btn.innerText = dict.email_success || 'Success! ✔️';
@@ -481,12 +820,14 @@ window.sendEmailForm = function(e) {
 
         setTimeout(() => {
             document.getElementById('email-form-element')?.reset();
+            btn.disabled = false;
             btn.innerHTML = originalHTML;
             btn.style.background = '';
             btn.style.color = '';
             document.getElementById('email-modal')?.classList.remove('active');
         }, 2000);
     }, function(error) {
+        btn.disabled = false;
         btn.classList.remove('animate-pulse');
         btn.innerText = dict.email_failed || 'Failed ❌';
         btn.style.background = '#ef4444';
