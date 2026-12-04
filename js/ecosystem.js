@@ -3,18 +3,39 @@
 // ==========================================
 
 // --- ГЛОБАЛЬНЫЙ ПОИСК И НОВОСТИ ---
-window.openNewsFast = function() { 
-    if(window.closeDropdown) window.closeDropdown(); 
-    document.getElementById('search-modal').classList.add('active'); 
-    document.getElementById('search-suggestions').style.display = 'none'; 
-    document.getElementById('news-categories').style.display = 'flex'; 
-    setTimeout(() => { 
-        const c = window.myProfileInfo.country; 
-        let q = "World News"; 
-        if (c && c !== 'Global') q = "Latest news " + c; 
-        window.doNewsSearch(q); 
-    }, 300); 
+window.closeWorldNewsModal = function() {
+    const modal = document.getElementById('world-news-modal');
+    if (modal) modal.classList.remove('active');
+    const frame = document.getElementById('world-news-frame');
+    if (frame) frame.src = 'about:blank';
 };
+
+window.openNewsFast = function() {
+    if (window.closeAllMenus) window.closeAllMenus();
+    if (window.closeDropdown) window.closeDropdown();
+
+    let modal = document.getElementById('world-news-modal');
+    if (!modal) {
+        document.body.insertAdjacentHTML('beforeend', `
+            <div id="world-news-modal" class="app-modal" onclick="if(event.target===this) window.closeWorldNewsModal();">
+                <div class="app-modal-content h-[85vh] flex flex-col bg-[var(--wa-panel)] border border-[var(--wa-border)] rounded-t-[32px]" style="box-shadow: 0 -10px 40px rgba(0,0,0,0.8);" onclick="event.stopPropagation();">
+                    <div class="close-sheet-btn" onclick="window.closeWorldNewsModal()"><i class="fa-solid fa-xmark"></i></div>
+                    <h2 class="text-xl font-bold text-[var(--wa-text)] mb-4 mt-2 flex items-center gap-2 shrink-0">
+                        <i class="fa-regular fa-newspaper text-blue-400"></i> <span data-i18n="global_news">World News</span>
+                    </h2>
+                    <iframe id="world-news-frame" class="w-full flex-grow min-h-[65vh] rounded-2xl border border-[var(--wa-border)] bg-white" src="about:blank"></iframe>
+                </div>
+            </div>
+        `);
+        if (typeof window.applyTranslations === 'function') window.applyTranslations();
+        modal = document.getElementById('world-news-modal');
+    }
+
+    modal.classList.add('active');
+    const frame = document.getElementById('world-news-frame');
+    if (frame) frame.src = 'https://www.bing.com/search?q=World+News';
+};
+
 
 window.doNewsSearch = function(q) { 
     document.getElementById('global-search-input').value = q; 
