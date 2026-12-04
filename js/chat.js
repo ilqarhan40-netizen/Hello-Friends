@@ -241,12 +241,26 @@ window.buildGlobalMirrorPacket = async function(origText, senderLang, channel, s
 window.updateRoomMarquee = function() {
     const mText = document.getElementById('chat-info-marquee');
     if (!mText) return;
-    if (window.currentRoomId === 'global' || window.currentRoomId === 'video_room_global') {
+    const mBox = mText.closest('.chat-info-marquee-container') || mText.parentElement;
+    const r = window.currentRoomId || 'global';
+
+    if (r === 'global') {
+        if (mBox) mBox.style.display = 'none';
+        mText.innerHTML = '';
+        return;
+    }
+
+    if (mBox) {
+        mBox.style.display = (window.isMarqueeEnabled === false) ? 'none' : '';
+    }
+
+    if (r === 'video_room_global') {
         mText.innerText = "🌍 Global Chat • AI Translation System Active...";
     } else if (window.currentTargetUser) {
         mText.innerText = `🔒 Private Room with ${window.currentTargetUser.name.split(' ')[0]} • AI Translation Active...`;
     }
 };
+window.addEventListener('load', () => { setTimeout(window.updateRoomMarquee, 300); });
 
 window.renderSidebar = function() {
     const chatSidebar = document.getElementById('chat-sidebar');
@@ -565,14 +579,6 @@ window.handleNewMessage = function(snapshot) {
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
-    if (window.currentRoomId === 'global' && !isAI && !isHistory && !data.isTransfer && !data.mediaUrl && !data.isLocation && !data.isFile) {
-        const mText = document.getElementById('chat-info-marquee');
-        const marqueeContent = data.mirrorMarquee || baseText;
-        if (window.isMarqueeEnabled !== false && mText && marqueeContent) {
-            mText.innerHTML = `<span class="text-white mr-2">${displayFlag} ${senderDisplayName}:</span> <span class="text-[#00a884] font-bold">${marqueeContent}</span>`;
-            mText.style.animation = 'none'; void mText.offsetWidth; mText.style.animation = null;
-        }
-    }
 };
 
 // ==========================================
